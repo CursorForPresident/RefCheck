@@ -1,0 +1,29 @@
+# TODO — RefCheck
+
+## Teilnehmerzugang und Startübersicht
+- [ ] Teilnehmer registrieren sich ausschließlich mit Benutzername und Passwort oder Zugangscode; es wird keine E-Mail abgefragt und keine Verifizierung benötigt.
+- [ ] Nach dem Login sieht der Teilnehmer eine Übersicht mit Testumfang, Dauerhinweis, Anti-Cheat-Hinweis und der Aktion zum Start des Regeltests.
+
+## Regeltest und Abgabe
+- [ ] Der Test besteht aus genau 10 offenen realistischen Fußball-Regelfragen.
+- [ ] Jede Frage besitzt ein großzügiges Freitextfeld für Antwort und Begründung.
+- [ ] Der Test bietet einen Fortschrittsbalken für Frage 1 bis 10 sowie Zurück- und Weiter-Navigation.
+- [ ] Am Ende kann der Teilnehmer den vollständigen Versuch verbindlich abgeben.
+- [ ] Antworten und Abgabezustand bleiben beim Navigieren und beim erneuten Laden persistent erhalten.
+
+## Anti-Cheat-Tracking
+- [ ] Ab Teststart überwacht die App `visibilitychange` und `window.onblur`.
+- [ ] Beim Zurückkehren erscheint eine deutliche Warnmeldung.
+- [ ] Jeder Verstoß speichert Startzeitpunkt, Rückkehrzeitpunkt, Dauer und laufende Anzahl am Testversuch.
+- [ ] Teilnehmer und Admin sehen den Anti-Cheat-Zustand mit sauberem Badge oder Warn-Badge und exakten Zeitstempeln.
+
+## Admin-Dashboard
+- [ ] `/admin` bietet einen separaten geschützten Admin-Login.
+- [ ] Die Auswertungsübersicht zeigt Teilnehmername, Abgabezeitpunkt, Anti-Cheat-Status und Bewertungsstatus.
+- [ ] Der Fragen-Manager kann die 10 Fragen bearbeiten und speichern.
+- [ ] Die Detailauswertung zeigt alle 10 Fragen, Teilnehmerantworten, 0–2-Punktefelder und optionale Admin-Kommentare.
+- [ ] Das Gesamtergebnis wird gespeichert und als bewertet angezeigt.
+
+## Persistenz und Startdaten
+- [ ] Fragen, Benutzer, Antworten, Versuche, Verstöße und Bewertungen werden persistent gespeichert; der Client nutzt für die sofort testbare Oberfläche localStorage und die Server-/Drizzle-Struktur ist vorbereitet.
+- [ ] Beim ersten Start werden 10 realistische Beispiel-Regelfragen aus dem Fußball-Schiedsrichterbereich angelegt.
