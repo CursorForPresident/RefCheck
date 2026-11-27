@@ -13,9 +13,12 @@
 - [ ] Antworten und Abgabezustand bleiben beim Navigieren und beim erneuten Laden persistent erhalten.
 
 ## Anti-Cheat-Tracking
-- [ ] Ab Teststart überwacht die App `visibilitychange` und `window.onblur`.
-- [ ] Beim Zurückkehren erscheint eine deutliche Warnmeldung.
-- [ ] Jeder Verstoß speichert Startzeitpunkt, Rückkehrzeitpunkt, Dauer und laufende Anzahl am Testversuch.
+- [x] Vor Testbeginn informiert eine Warnung über Zeitmessung und Tabwechsel.
+- [x] Ab Bestätigung überwacht die App `visibilitychange`, `window.onblur`, `window.focus` und `pagehide`.
+- [x] Ein Verstoß wird sofort beim Verlassen gespeichert und beim Zurückkehren um Rückkehrzeitpunkt und Dauer ergänzt.
+- [x] Beim Zurückkehren erscheint eine deutliche Warnmeldung.
+- [x] Jede Frage speichert ihre eigene Nutzungszeit; diese Zeit wird in Test und Admin-Auswertung angezeigt.
+- [x] Jeder Verstoß speichert Startzeitpunkt, Rückkehrzeitpunkt, Dauer und laufende Anzahl am Testversuch.
 - [ ] Teilnehmer und Admin sehen den Anti-Cheat-Zustand mit sauberem Badge oder Warn-Badge und exakten Zeitstempeln.
 
 ## Admin-Dashboard
@@ -29,3 +32,4 @@
 - [ ] Fragen, Benutzer, Antworten, Versuche, Verstöße und Bewertungen werden persistent gespeichert; der Client nutzt für die sofort testbare Oberfläche localStorage und die Server-/Drizzle-Struktur ist vorbereitet.
 - [ ] Beim ersten Start werden 10 realistische Beispiel-Regelfragen aus dem Fußball-Schiedsrichterbereich angelegt.
 - [x] Der Admin kann festlegen, von wann bis wann der Test geöffnet ist; außerhalb dieses Fensters wird der Teststart blockiert.
+- [x] Impressum und Datenschutz sind über eigene Routen und Footer-Links erreichbar.

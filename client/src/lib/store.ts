@@ -1,7 +1,7 @@
 export type Question = { id: string; order: number; prompt: string; hint: string };
 export type Violation = { id: string; leftAt: string; returnedAt: string; durationSeconds: number };
 export type Answer = { questionId: string; text: string; points?: number; comment?: string };
-export type Attempt = { id: string; participant: string; startedAt: string; submittedAt?: string; answers: Answer[]; violations: Violation[]; adminComment?: string };
+export type Attempt = { id: string; participant: string; startedAt: string; submittedAt?: string; answers: Answer[]; violations: Violation[]; questionSeconds: Record<string, number>; adminComment?: string };
 export type TestSettings = { accessCode: string; availableFrom: string; availableUntil: string };
 export type AppState = { questions: Question[]; attempts: Attempt[]; settings: TestSettings };
 
@@ -22,7 +22,7 @@ export const seedQuestions: Question[] = [
   { id: "q10", order: 10, prompt: "Nach einem Zweikampf bleibt ein Spieler verletzt liegen. Der Ball wird aus Fairness ins Seitenaus gespielt. Wie organisierst du die Spielfortsetzung?", hint: "Beschreibe Einwurf, Rückgabe des Balles und dein Management der Situation." },
 ];
 
-const demoAttempt: Attempt = { id: "demo-001", participant: "Lea Hoffmann", startedAt: "2026-11-26T14:18:00.000Z", submittedAt: "2026-11-26T14:42:00.000Z", answers: seedQuestions.map((question, index) => ({ questionId: question.id, text: index === 0 ? "Indirekter Freistoß für die angreifende Mannschaft, da der Rückpass kontrolliert gespielt wurde und der Torwart den Ball aufnimmt." : "Beispielantwort zur Demonstration der Auswertung.", points: index < 8 ? 2 : undefined, comment: index === 0 ? "Sauber begründet und korrekt fortgesetzt." : undefined })), violations: [], adminComment: "Bei den letzten beiden Situationen die Spielfortsetzung noch genauer abgrenzen." };
+const demoAttempt: Attempt = { id: "demo-001", participant: "Lea Hoffmann", startedAt: "2026-11-26T14:18:00.000Z", submittedAt: "2026-11-26T14:42:00.000Z", answers: seedQuestions.map((question, index) => ({ questionId: question.id, text: index === 0 ? "Indirekter Freistoß für die angreifende Mannschaft, da der Rückpass kontrolliert gespielt wurde und der Torwart den Ball aufnimmt." : "Beispielantwort zur Demonstration der Auswertung.", points: index < 8 ? 2 : undefined, comment: index === 0 ? "Sauber begründet und korrekt fortgesetzt." : undefined })), violations: [], questionSeconds: { q1: 94, q2: 71, q3: 83, q4: 126, q5: 62, q6: 88, q7: 104, q8: 76, q9: 91, q10: 119 }, adminComment: "Bei den letzten beiden Situationen die Spielfortsetzung noch genauer abgrenzen." };
 function defaultState(): AppState { return { questions: seedQuestions, attempts: [demoAttempt], settings: defaultSettings }; }
 
 export function loadState(): AppState {
@@ -32,7 +32,7 @@ export function loadState(): AppState {
     if (!raw) { const state = defaultState(); window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); return state; }
     const parsed = JSON.parse(raw) as Partial<AppState>;
     if (!parsed.questions?.length) return defaultState();
-    return { questions: parsed.questions, attempts: parsed.attempts ?? [], settings: { ...defaultSettings, ...parsed.settings } };
+    return { questions: parsed.questions, attempts: (parsed.attempts ?? []).map(attempt => ({ ...attempt, questionSeconds: attempt.questionSeconds ?? {} })), settings: { ...defaultSettings, ...parsed.settings } };
   } catch { return defaultState(); }
 }
 export function saveState(state: AppState) { if (typeof window !== "undefined") window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
@@ -49,4 +49,5 @@ export function saveReview(attemptId: string, answers: Answer[], adminComment?: 
 export function totalPoints(attempt: Attempt) { return attempt.answers.reduce((sum, answer) => sum + (answer.points ?? 0), 0); }
 export function formatDate(value?: string) { if (!value) return "—"; return new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(value)); }
 export function formatTime(value: string) { return new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date(value)); }
+export function formatDuration(seconds = 0) { const minutes = Math.floor(seconds / 60); const rest = seconds % 60; return `${minutes}:${String(rest).padStart(2, "0")}`; }
 export function createId(prefix: string) { return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`; }
