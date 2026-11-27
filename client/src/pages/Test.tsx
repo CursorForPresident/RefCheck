@@ -1,15 +1,16 @@
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Clock3, LockKeyhole, LogOut, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Attempt, Answer, createId, formatTime, getSession, loadState, saveAttempt } from "@/lib/store";
+import { Attempt, Answer, createId, formatTime, formatWindow, getSession, isTestAvailable, loadState, saveAttempt } from "@/lib/store";
 
 export default function Test() {
   const [, navigate] = useLocation();
   const participant = getSession();
   const [state] = useState(loadState());
   const questions = useMemo(() => state.questions.slice(0, 10).sort((a, b) => a.order - b.order), [state.questions]);
+  const available = isTestAvailable(state.settings);
   const [attempt, setAttempt] = useState<Attempt | null>(() => {
-    if (!participant) return null;
+    if (!participant || !isTestAvailable(loadState().settings)) return null;
     const existing = loadState().attempts.find(item => item.participant === participant && !item.submittedAt);
     if (existing) return existing;
     const fresh: Attempt = { id: createId("attempt"), participant, startedAt: new Date().toISOString(), answers: [], violations: [] };
@@ -46,6 +47,7 @@ export default function Test() {
   }, [participant, attempt, isSubmitted]);
 
   if (!participant) { navigate("/"); return null; }
+  if (!available) return <div className="app-shell"><header className="test-topbar"><Link href="/" className="brand"><span className="brand-mark">R/</span><span><strong>REFCHECK</strong><small>RULE TEST SYSTEM</small></span></Link><Link href="/" className="exit-test"><ArrowLeft size={15} /> Übersicht</Link></header><main className="closed-state"><div className="closed-icon"><Clock3 size={25} /></div><div className="eyebrow"><span className="eyebrow-line" /> TESTZEITRAUM</div><h1>Der Test ist<br /><em>gerade geschlossen.</em></h1><p className="muted">Die Prüfungsleitung hat dieses Zeitfenster festgelegt:</p><div className="window-card"><span>VERFÜGBARKEIT</span><strong>{formatWindow(state.settings)}</strong></div><Link href="/" className="secondary-button">Zur Übersicht <ArrowRight size={16} /></Link></main></div>;
   if (!attempt || questions.length < 10) return <div className="center-state">Test wird vorbereitet …</div>;
 
   const question = questions[current];

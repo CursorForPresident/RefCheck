@@ -1,7 +1,8 @@
 # TODO — RefCheck
 
 ## Teilnehmerzugang und Startübersicht
-- [ ] Teilnehmer registrieren sich ausschließlich mit Benutzername und Passwort oder Zugangscode; es wird keine E-Mail abgefragt und keine Verifizierung benötigt.
+- [x] Teilnehmer melden sich mit Name, Passwort und einem vom Admin vergebenen Zugangscode an; es wird keine E-Mail abgefragt und keine Verifizierung benötigt.
+- [x] Der Admin kann einen neuen, schwer erratbaren Teilnehmer-Zugangscode erzeugen und speichern.
 - [ ] Nach dem Login sieht der Teilnehmer eine Übersicht mit Testumfang, Dauerhinweis, Anti-Cheat-Hinweis und der Aktion zum Start des Regeltests.
 
 ## Regeltest und Abgabe
@@ -27,3 +28,4 @@
 ## Persistenz und Startdaten
 - [ ] Fragen, Benutzer, Antworten, Versuche, Verstöße und Bewertungen werden persistent gespeichert; der Client nutzt für die sofort testbare Oberfläche localStorage und die Server-/Drizzle-Struktur ist vorbereitet.
 - [ ] Beim ersten Start werden 10 realistische Beispiel-Regelfragen aus dem Fußball-Schiedsrichterbereich angelegt.
+- [x] Der Admin kann festlegen, von wann bis wann der Test geöffnet ist; außerhalb dieses Fensters wird der Teststart blockiert.
