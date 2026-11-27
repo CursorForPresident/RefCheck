@@ -23,6 +23,7 @@ export default function Test() {
   const [testActive, setTestActive] = useState(false);
   const awayStarted = useRef<string | null>(null);
   const activeViolationId = useRef<string | null>(null);
+  const lastQuestionTick = useRef(Date.now());
   const [isSubmitted, setIsSubmitted] = useState(Boolean(attempt?.submittedAt));
 
   useEffect(() => { if (attempt) saveAttempt(attempt); }, [attempt]);
@@ -70,10 +71,14 @@ export default function Test() {
     if (!attempt || !testActive || isSubmitted) return;
     const questionId = questions[current]?.id;
     if (!questionId) return;
+    lastQuestionTick.current = Date.now();
     const timer = window.setInterval(() => {
+      const now = Date.now();
+      const elapsed = Math.max(1, Math.floor((now - lastQuestionTick.current) / 1000));
+      lastQuestionTick.current = now;
       setAttempt(previous => {
         if (!previous) return previous;
-        const next = { ...previous, questionSeconds: { ...previous.questionSeconds, [questionId]: (previous.questionSeconds[questionId] ?? 0) + 1 } };
+        const next = { ...previous, questionSeconds: { ...previous.questionSeconds, [questionId]: (previous.questionSeconds[questionId] ?? 0) + elapsed } };
         saveAttempt(next);
         return next;
       });

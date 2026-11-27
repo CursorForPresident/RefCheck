@@ -2,12 +2,12 @@ export type Question = { id: string; order: number; prompt: string; hint: string
 export type Violation = { id: string; leftAt: string; returnedAt: string; durationSeconds: number };
 export type Answer = { questionId: string; text: string; points?: number; comment?: string };
 export type Attempt = { id: string; participant: string; startedAt: string; submittedAt?: string; answers: Answer[]; violations: Violation[]; questionSeconds: Record<string, number>; adminComment?: string };
-export type TestSettings = { accessCode: string; availableFrom: string; availableUntil: string };
+export type TestSettings = { accessCode: string; availableFrom: string; availableUntil: string; resultsVisibleAt: string; passMark: number };
 export type AppState = { questions: Question[]; attempts: Attempt[]; settings: TestSettings };
 
 const STORAGE_KEY = "refcheck-state-v1";
 const SESSION_KEY = "refcheck-session-v1";
-const defaultSettings: TestSettings = { accessCode: "RC-START-7K4M-Q2XP", availableFrom: "2026-01-01T00:00", availableUntil: "2026-12-31T23:59" };
+const defaultSettings: TestSettings = { accessCode: "RC-START-7K4M-Q2XP", availableFrom: "2026-01-01T00:00", availableUntil: "2026-12-31T23:59", resultsVisibleAt: "2026-12-01T18:00", passMark: 12 };
 
 export const seedQuestions: Question[] = [
   { id: "q1", order: 1, prompt: "Ein Verteidiger spielt den Ball kontrolliert zu seinem Torwart zurück. Der Torwart nimmt den Ball anschließend mit den Händen auf. Wie entscheidet ihr?", hint: "Begründe Entscheidung, Spielfortsetzung und mögliche Disziplinarmaßnahmen." },
@@ -40,14 +40,17 @@ export function getSession() { return typeof window === "undefined" ? null : win
 export function setSession(username: string) { if (typeof window !== "undefined") window.localStorage.setItem(SESSION_KEY, username); }
 export function clearSession() { if (typeof window !== "undefined") window.localStorage.removeItem(SESSION_KEY); }
 export function saveAttempt(attempt: Attempt) { const state = loadState(); const index = state.attempts.findIndex(item => item.id === attempt.id); if (index >= 0) state.attempts[index] = attempt; else state.attempts.unshift(attempt); saveState(state); }
+export function removeParticipant(participant: string) { const state = loadState(); state.attempts = state.attempts.filter(item => item.participant !== participant); saveState(state); }
 export function saveQuestions(questions: Question[]) { const state = loadState(); state.questions = questions.slice(0, 10).sort((a, b) => a.order - b.order); saveState(state); }
 export function saveSettings(settings: TestSettings) { const state = loadState(); state.settings = settings; saveState(state); }
 export function generateAccessCode() { const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const part = (length: number) => Array.from({ length }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join(""); return `RC-${part(4)}-${part(4)}-${part(4)}`; }
 export function isTestAvailable(settings: TestSettings, now = new Date()) { const from = new Date(settings.availableFrom).getTime(); const until = new Date(settings.availableUntil).getTime(); return Number.isFinite(from) && Number.isFinite(until) && now.getTime() >= from && now.getTime() <= until; }
+export function areResultsVisible(settings: TestSettings, now = new Date()) { return now.getTime() >= new Date(settings.resultsVisibleAt).getTime(); }
 export function formatWindow(settings: TestSettings) { const format = (value: string) => new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(value)); return `${format(settings.availableFrom)} bis ${format(settings.availableUntil)}`; }
 export function saveReview(attemptId: string, answers: Answer[], adminComment?: string) { const state = loadState(); const attempt = state.attempts.find(item => item.id === attemptId); if (!attempt) return; attempt.answers = answers; attempt.adminComment = adminComment; saveState(state); }
 export function totalPoints(attempt: Attempt) { return attempt.answers.reduce((sum, answer) => sum + (answer.points ?? 0), 0); }
 export function formatDate(value?: string) { if (!value) return "—"; return new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(value)); }
 export function formatTime(value: string) { return new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date(value)); }
 export function formatDuration(seconds = 0) { const minutes = Math.floor(seconds / 60); const rest = seconds % 60; return `${minutes}:${String(rest).padStart(2, "0")}`; }
+export function totalSeconds(attempt: Attempt) { return Object.values(attempt.questionSeconds ?? {}).reduce((sum, seconds) => sum + seconds, 0); }
 export function createId(prefix: string) { return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`; }

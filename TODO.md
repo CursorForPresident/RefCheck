@@ -33,3 +33,8 @@
 - [ ] Beim ersten Start werden 10 realistische Beispiel-Regelfragen aus dem Fußball-Schiedsrichterbereich angelegt.
 - [x] Der Admin kann festlegen, von wann bis wann der Test geöffnet ist; außerhalb dieses Fensters wird der Teststart blockiert.
 - [x] Impressum und Datenschutz sind über eigene Routen und Footer-Links erreichbar.
+- [x] Der Admin legt einen gemeinsamen Termin fest, ab dem Teilnehmer:innen ihre Ergebnisse sehen.
+- [x] Fragezeit und Gesamtzeit werden auch nach einem Tabwechsel anhand realer Zeitstempel weitergeführt.
+- [x] Der Admin kann pro Frage und zusätzlich als Gesamtkommentar Rückmeldungen speichern.
+- [x] Die Teilnehmerverwaltung kann Personen samt zugehörigen Versuchen aus der Gruppe entfernen.
+- [x] Zusätzliche Werkzeuge: Bestehensgrenze, Ergebnisstatus, Gesamtzeit, Ergebnis-Prozent/Score, CSV-Export, „nur offen“-Filter, Zugangscode kopieren, Zugangscode neu erzeugen und sichtbarer Verfügbarkeitsstatus.
