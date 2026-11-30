@@ -181,7 +181,19 @@ html { scroll-behavior: smooth; }
 .answer-clock { position: relative; display: flex; align-items: center; gap: 10px; overflow: hidden; padding: 12px 14px; color: #d7deea; background: #101114; border: 1px solid #2c2d34; border-radius: 8px; }
 .answer-clock strong { font-family: ui-monospace, monospace; font-size: 18px; color: var(--amber); }
 .answer-clock span { color: #8d909a; font-size: 12px; }
-.answer-clock i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--amber); }
+.answer-clock i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--amber); transition: width 1s linear; }
+.time-ring { position: relative; width: 64px; height: 64px; flex: 0 0 auto; }
+.time-ring svg { width: 64px; height: 64px; }
+.time-ring strong { position: absolute; inset: 0; display: grid; place-items: center; }
+.time-track, .time-arc { fill: none; stroke-width: 4; }
+.time-track { stroke: #2a2c33; }
+.time-arc { stroke: var(--amber); stroke-linecap: round; stroke-dasharray: 188.5; transform: rotate(-90deg); transform-origin: 36px 36px; }
+.answer-clock.running .time-arc { animation: time-drain 10s linear forwards; }
+.answer-clock.running .time-ring strong { animation: time-pulse 1s ease-in-out infinite; }
+.answer-clock.done .time-arc { stroke: #f17f86; stroke-dashoffset: 188.5; }
+@keyframes time-drain { to { stroke-dashoffset: 188.5; } }
+@keyframes time-pulse { 50% { transform: scale(1.12); } }
+.room-card .danger-button { flex: 0 0 auto; }
 .choice-block { display: grid; gap: 8px; }
 .choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .choice-option { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 10px 12px; text-align: left; color: #d5d8e0; background: #121317; border: 1px solid #2c2d34; border-radius: 8px; }

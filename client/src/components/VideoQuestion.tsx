@@ -68,7 +68,10 @@ export function VideoQuestion({ question, answer, active, onAnswer }: { question
     {missing ? <p className="form-error">Für diese Sequenz ist auf diesem Gerät kein Video hinterlegt.</p> : <video ref={videoRef} className="rule-video" src={src} autoPlay playsInline preload="auto" onEnded={() => setPhase(previous => previous === "locked" ? previous : "answering")} />}
     {phase === "playing" && <p className="muted small">Sequenz läuft. Die Auswahl erscheint, sobald das Video zu Ende ist.</p>}
     {(phase === "answering" || phase === "locked") && <>
-      <div className="answer-clock"><Clock3 size={16} /><strong>{secondsLeft}s</strong><span>{locked ? "Zeit abgelaufen. Die Auswahl ist gespeichert." : "Zeit für deine Entscheidung"}</span><i style={{ width: `${(secondsLeft / ANSWER_SECONDS) * 100}%` }} /></div>
+      <div className={`answer-clock ${locked ? "done" : "running"}`}>
+        <div className="time-ring" aria-hidden="true"><svg viewBox="0 0 72 72"><circle className="time-track" cx="36" cy="36" r="30" /><circle className="time-arc" cx="36" cy="36" r="30" /></svg><strong>{secondsLeft}</strong></div>
+        <Clock3 size={16} /><span>{locked ? "Zeit abgelaufen. Die Auswahl ist gespeichert." : "Zeit für deine Entscheidung"}</span><i style={{ width: `${(secondsLeft / ANSWER_SECONDS) * 100}%` }} />
+      </div>
       <div className="choice-block"><span className="label">SPIELFORTSETZUNG</span><div className="choice-grid">{restartChoices.map(choice => <button type="button" key={choice} className={`choice-option ${answer?.restart === choice ? "selected" : ""}`} disabled={locked} onClick={() => chooseRestart(choice)}><i />{choice}</button>)}</div></div>
       <div className="choice-block"><span className="label">PERSÖNLICHE STRAFE</span><div className="choice-grid">{cardChoices.map(choice => <button type="button" key={choice} className={`choice-option ${answer?.card === choice ? "selected" : ""}`} disabled={locked} onClick={() => chooseCard(choice)}><i />{choice}</button>)}</div></div>
     </>}
