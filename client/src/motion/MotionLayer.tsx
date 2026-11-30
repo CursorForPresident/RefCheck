@@ -2,8 +2,9 @@ import { useEffect } from "react";
 import { useLocation } from "wouter";
 import { animate } from "animejs";
 
-const REVEAL = ".landing-copy, .auth-card, .hero-note, .metric-card, .start-card, .side-panel, .notice-banner, .history-row, .question-panel, .progress-wrap, .legal-card, .submission-summary, .window-card, .admin-login, .return-warning, .form-error";
+const REVEAL = ".landing-copy, .auth-card, .auth-side-note, .hero-note, .hero-proof span, .metric-card, .start-card, .start-meta span, .side-panel, .notice-banner, .history-row, .question-panel, .progress-wrap, .legal-card, .submission-summary, .window-card, .admin-login, .return-warning, .form-error, .session-chip, .availability";
 const PRESS = "button, .primary-button, .secondary-button, .submit-button, .nav-link, .icon-button";
+const HOVER = ".primary-button, .secondary-button, .submit-button, .nav-link, .metric-card, .start-card, .notice-banner, .legal-card, .history-row";
 
 function reducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -11,6 +12,28 @@ function reducedMotion() {
 
 export function MotionLayer() {
   const [location] = useLocation();
+
+  useEffect(() => {
+    const bar = document.createElement("div");
+    bar.className = "scroll-progress";
+    bar.setAttribute("aria-hidden", "true");
+    const fill = document.createElement("i");
+    bar.appendChild(fill);
+    document.body.appendChild(bar);
+    const onScroll = () => {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = max > 0 ? Math.min(1, window.scrollY / max) : 0;
+      fill.style.transform = `scaleX(${progress})`;
+      document.body.classList.toggle("is-scrolled", window.scrollY > 12);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      bar.remove();
+      document.body.classList.remove("is-scrolled");
+    };
+  }, []);
 
   useEffect(() => {
     if (reducedMotion()) return;
@@ -46,11 +69,27 @@ export function MotionLayer() {
       fresh.forEach((node, index) => {
         animate(node, {
           opacity: [0, 1],
-          translateY: [16, 0],
+          translateY: [18, 0],
           delay: index * 70,
-          duration: 560,
+          duration: 620,
           ease: "outCubic",
         });
+        const figure = node.matches(".metric-card") ? node.querySelector("strong") : null;
+        const raw = figure?.textContent ?? "";
+        const match = raw.match(/\d+/);
+        if (figure && match) {
+          const value = Number(match[0]);
+          const counter = { n: 0 };
+          animate(counter, {
+            n: value,
+            delay: index * 70,
+            duration: 900,
+            ease: "outExpo",
+            onUpdate: () => {
+              figure.textContent = raw.replace(match[0], String(Math.round(counter.n)));
+            },
+          });
+        }
       });
     }, { threshold: 0.16 });
     document.querySelectorAll(REVEAL).forEach(node => observer.observe(node));
@@ -63,6 +102,31 @@ export function MotionLayer() {
     };
     document.addEventListener("pointerdown", onPress);
     cleanups.push(() => document.removeEventListener("pointerdown", onPress));
+
+    const cardOf = (event: Event) => {
+      if (!(event.target instanceof Element)) return null;
+      const target = event.target.closest(HOVER);
+      if (!(target instanceof HTMLElement) || target.hasAttribute("disabled")) return null;
+      const from = "relatedTarget" in event ? event.relatedTarget : null;
+      if (from instanceof Node && target.contains(from)) return null;
+      return target;
+    };
+    const onHover = (event: Event) => {
+      const target = cardOf(event);
+      if (!target) return;
+      animate(target, { translateY: -3, duration: 240, ease: "outQuad" });
+    };
+    const onLeave = (event: Event) => {
+      const target = cardOf(event);
+      if (!target) return;
+      animate(target, { translateY: 0, duration: 280, ease: "outQuad" });
+    };
+    document.addEventListener("pointerenter", onHover, true);
+    document.addEventListener("pointerleave", onLeave, true);
+    cleanups.push(() => {
+      document.removeEventListener("pointerenter", onHover, true);
+      document.removeEventListener("pointerleave", onLeave, true);
+    });
 
     const markInfo = (node: Element) => {
       if (!(node instanceof HTMLElement) || node.dataset.motionInfo === "1") return;

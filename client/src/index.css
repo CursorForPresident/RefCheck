@@ -55,7 +55,15 @@ input:focus, textarea:focus, select:focus { border-color: #5c8ed7; box-shadow: 0
 .metric-card:hover, .history-row:hover { transform: translateY(-2px); border-color: rgba(111,168,255,.35); }
 .eyebrow-line { transform-origin: left center; }
 .primary-button { background: var(--blue); color: #08101e; }
-.primary-button:hover { background: #8bb9ff; transform: translateY(-1px); }
+.primary-button:hover { background: #8bb9ff; }
+.primary-button svg, .submit-button svg, .secondary-button svg, .nav-link svg { transition: transform .28s cubic-bezier(.22,1,.36,1); }
+.primary-button:hover svg, .submit-button:hover svg, .nav-link:hover svg { transform: translateX(4px); }
+.scroll-progress { position: fixed; inset: 0 0 auto 0; height: 2px; z-index: 80; pointer-events: none; }
+.scroll-progress i { display: block; height: 100%; background: linear-gradient(90deg, #6fa8ff, #e7f0ff); transform: scaleX(0); transform-origin: left center; }
+body.is-scrolled .topbar, body.is-scrolled .test-topbar { box-shadow: 0 12px 32px rgba(0,0,0,.28); border-bottom-color: #34343c; }
+.hero-proof span, .start-meta span, .secure-line, .notice-banner { will-change: transform; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .scroll-progress { display: none; } }
 .secondary-button { background: #17181c; border: 1px solid #303139; color: #b9bbc3; }
 .secondary-button:hover { border-color: #4c4e59; color: #fff; }
 .submit-button { background: rgba(119,215,165,.13); border: 1px solid rgba(119,215,165,.35); color: var(--green); }
