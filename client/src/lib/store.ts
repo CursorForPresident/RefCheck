@@ -6,7 +6,8 @@ export const cardChoices: CardChoice[] = ["keine Karte", "gelbe Karte", "rote Ka
 export type Question = { id: string; order: number; prompt: string; hint: string; kind?: QuestionKind; videoName?: string; roomId?: string };
 export type Violation = { id: string; leftAt: string; returnedAt: string; durationSeconds: number };
 export type Answer = { questionId: string; text: string; points?: number; comment?: string; restart?: RestartChoice; card?: CardChoice; timedOut?: boolean };
-export type Attempt = { id: string; participant: string; roomId?: string; startedAt: string; submittedAt?: string; answers: Answer[]; violations: Violation[]; questionSeconds: Record<string, number>; adminComment?: string };
+export type TestKind = "text" | "video";
+export type Attempt = { id: string; participant: string; roomId?: string; testKind?: TestKind; startedAt: string; submittedAt?: string; answers: Answer[]; violations: Violation[]; questionSeconds: Record<string, number>; adminComment?: string };
 export type Room = { id: string; name: string; accessCode: string; createdAt: string };
 export type TestSettings = { accessCode: string; availableFrom: string; availableUntil: string; resultsVisibleAt: string; passMark: number };
 export type AppState = { questions: Question[]; attempts: Attempt[]; settings: TestSettings; rooms: Room[] };
@@ -57,6 +58,8 @@ export function setSession(username: string, roomId = DEFAULT_ROOM_ID) { if (typ
 export function getActiveRoomId() { return typeof window === "undefined" ? DEFAULT_ROOM_ID : window.localStorage.getItem(ROOM_KEY) || DEFAULT_ROOM_ID; }
 export function clearSession() { if (typeof window !== "undefined") { window.localStorage.removeItem(SESSION_KEY); window.localStorage.removeItem(ROOM_KEY); } }
 export function roomQuestions(state: AppState, roomId = DEFAULT_ROOM_ID) { return state.questions.filter(question => (question.roomId ?? DEFAULT_ROOM_ID) === roomId).sort((a, b) => a.order - b.order); }
+export function questionsByKind(state: AppState, roomId: string, kind: TestKind) { return roomQuestions(state, roomId).filter(question => (question.kind ?? "text") === kind); }
+export function attemptQuestions(state: AppState, attempt: Attempt) { return questionsByKind(state, attempt.roomId ?? DEFAULT_ROOM_ID, attempt.testKind ?? "text"); }
 export function findRoomByCode(state: AppState, code: string) { const normalized = code.trim().toUpperCase(); return state.rooms.find(room => room.accessCode.toUpperCase() === normalized); }
 export function maxPoints(count: number) { return count * 2; }
 export function createRoom(name: string) { const state = loadState(); const room: Room = { id: createId("room"), name: name.trim() || "Neuer Raum", accessCode: generateAccessCode(), createdAt: new Date().toISOString() }; state.rooms = [room, ...state.rooms]; saveState(state); return room; }
@@ -68,11 +71,13 @@ export function saveSettings(settings: TestSettings) { const state = loadState()
 export function generateAccessCode() { const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const part = (length: number) => Array.from({ length }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join(""); return `RC-${part(4)}-${part(4)}-${part(4)}`; }
 export function isTestAvailable(settings: TestSettings, now = new Date()) { const from = new Date(settings.availableFrom).getTime(); const until = new Date(settings.availableUntil).getTime(); return Number.isFinite(from) && Number.isFinite(until) && now.getTime() >= from && now.getTime() <= until; }
 export function areResultsVisible(settings: TestSettings, now = new Date()) { return now.getTime() >= new Date(settings.resultsVisibleAt).getTime(); }
-export function formatWindow(settings: TestSettings) { const format = (value: string) => new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(value)); return `${format(settings.availableFrom)} bis ${format(settings.availableUntil)}`; }
+export function isValidDate(value?: string) { if (!value) return false; const time = new Date(value).getTime(); return Number.isFinite(time); }
+export function dateTimeLocal(value?: string) { if (!value || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value) || !isValidDate(value)) return ""; return value.slice(0, 16); }
+export function formatWindow(settings: TestSettings) { return `${formatDate(settings.availableFrom)} bis ${formatDate(settings.availableUntil)}`; }
 export function saveReview(attemptId: string, answers: Answer[], adminComment?: string) { const state = loadState(); const attempt = state.attempts.find(item => item.id === attemptId); if (!attempt) return; attempt.answers = answers; attempt.adminComment = adminComment; saveState(state); }
 export function totalPoints(attempt: Attempt) { return attempt.answers.reduce((sum, answer) => sum + (answer.points ?? 0), 0); }
-export function formatDate(value?: string) { if (!value) return "—"; return new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(value)); }
-export function formatTime(value: string) { return new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date(value)); }
+export function formatDate(value?: string) { if (!isValidDate(value)) return "—"; return new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(value as string)); }
+export function formatTime(value?: string) { if (!isValidDate(value)) return "—"; return new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date(value as string)); }
 export function formatDuration(seconds = 0) { const minutes = Math.floor(seconds / 60); const rest = seconds % 60; return `${minutes}:${String(rest).padStart(2, "0")}`; }
 export function totalSeconds(attempt: Attempt) { return Object.values(attempt.questionSeconds ?? {}).reduce((sum, seconds) => sum + seconds, 0); }
 export function createId(prefix: string) { return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`; }
