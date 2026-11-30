@@ -207,7 +207,13 @@ html { scroll-behavior: smooth; }
 .landing-copy, .auth-card-wrap, .admin-login > :not(.flow-lines) { position: relative; z-index: 1; }
 .hero-rule { transform-origin: left center; }
 .secret-line { display: block; margin-top: 4px; color: #b9d0f4; font-family: ui-monospace, monospace; font-size: 12px; letter-spacing: .04em; }
-.room-create select, .file-row input { min-height: 40px; padding: 8px 10px; color: #e7e9ee; background: #101114; border: 1px solid #2c2d34; border-radius: 8px; }
+.room-create select, .room-create textarea, .file-row input { min-height: 40px; padding: 8px 10px; color: #e7e9ee; background: #101114; border: 1px solid #2c2d34; border-radius: 8px; }
+.room-create textarea { min-width: 240px; min-height: 74px; }
+.news-board { display: grid; gap: 10px; margin-top: 12px; }
+.news-card { padding: 16px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.news-card h2 { margin-top: 8px; font-size: 18px; letter-spacing: -.03em; }
+.news-card p { margin-top: 8px; color: #b7bac3; font-size: 13px; line-height: 1.5; }
+.news-card small { display: block; margin-top: 8px; color: #7d808a; }
 .file-row input { width: 160px; min-height: 34px; }
 .participant-admin-row { flex-wrap: wrap; }
 .table-wrap td:last-child { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }

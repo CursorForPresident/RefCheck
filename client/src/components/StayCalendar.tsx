@@ -26,7 +26,7 @@ function cellsFor(year: number, month: number) {
   return cells;
 }
 
-export function StayCalendar({ mode, start, end, onStart, onEnd }: { mode: "range" | "day"; start: string; end?: string; onStart: (value: string) => void; onEnd?: (value: string) => void }) {
+export function StayCalendar({ mode, start, end, onStart, onEnd, onRange }: { mode: "range" | "day"; start: string; end?: string; onStart: (value: string) => void; onEnd?: (value: string) => void; onRange?: (start: string, end: string) => void }) {
   const startParts = parts(start);
   const endParts = parts(end);
   const today = new Date();
@@ -41,17 +41,16 @@ export function StayCalendar({ mode, start, end, onStart, onEnd }: { mode: "rang
       return;
     }
     const picked = stamp(cursor.year, cursor.month, day, "00:00").slice(0, 10);
+    const commit = (from: string, to: string) => { if (onRange) onRange(from, to); else { onStart(from); onEnd?.(to); } };
     if (!awaitingEnd || !startParts) {
-      onStart(stamp(cursor.year, cursor.month, day, startParts?.time ?? "00:00"));
+      commit(stamp(cursor.year, cursor.month, day, "00:00"), stamp(cursor.year, cursor.month, day, "23:59"));
       setAwaitingEnd(true);
       return;
     }
     const startKey = `${startParts.year}-${String(startParts.month + 1).padStart(2, "0")}-${String(startParts.day).padStart(2, "0")}`;
-    const [from, to] = picked < startKey
-      ? [stamp(cursor.year, cursor.month, day, startParts.time), stamp(startParts.year, startParts.month, startParts.day, endParts?.time ?? "23:59")]
-      : [stamp(startParts.year, startParts.month, startParts.day, startParts.time), stamp(cursor.year, cursor.month, day, endParts?.time ?? "23:59")];
-    onStart(from);
-    onEnd?.(to);
+    const from = picked < startKey ? stamp(cursor.year, cursor.month, day, "00:00") : stamp(startParts.year, startParts.month, startParts.day, "00:00");
+    const to = picked < startKey ? stamp(startParts.year, startParts.month, startParts.day, "23:59") : stamp(cursor.year, cursor.month, day, "23:59");
+    commit(from, to);
     setAwaitingEnd(false);
   };
 
@@ -59,7 +58,8 @@ export function StayCalendar({ mode, start, end, onStart, onEnd }: { mode: "rang
     const source = which === "start" ? startParts : endParts;
     if (!source || !/^\d{2}:\d{2}$/.test(time)) return;
     const next = stamp(source.year, source.month, source.day, time);
-    if (which === "start") onStart(next);
+    if (mode === "range" && onRange && startParts && endParts) onRange(which === "start" ? next : start, which === "end" ? next : end ?? start);
+    else if (which === "start") onStart(next);
     else onEnd?.(next);
   };
 
@@ -69,8 +69,10 @@ export function StayCalendar({ mode, start, end, onStart, onEnd }: { mode: "rang
     <div className="stay-grid">{cells.map((day, index) => {
       if (!day) return <span key={`empty-${index}`} />;
       const key = `${cursor.year}${String(cursor.month + 1).padStart(2, "0")}${String(day).padStart(2, "0")}`;
-      const startKey = startParts ? `${startParts.year}${String(startParts.month + 1).padStart(2, "0")}${String(startParts.day).padStart(2, "0")}` : "";
-      const endKey = endParts ? `${endParts.year}${String(endParts.month + 1).padStart(2, "0")}${String(endParts.day).padStart(2, "0")}` : "";
+      const rawStart = startParts ? `${startParts.year}${String(startParts.month + 1).padStart(2, "0")}${String(startParts.day).padStart(2, "0")}` : "";
+      const rawEnd = endParts ? `${endParts.year}${String(endParts.month + 1).padStart(2, "0")}${String(endParts.day).padStart(2, "0")}` : "";
+      const startKey = rawStart && rawEnd && rawStart > rawEnd ? rawEnd : rawStart;
+      const endKey = rawStart && rawEnd && rawStart > rawEnd ? rawStart : rawEnd;
       const edge = key === startKey || (mode === "range" && key === endKey);
       const inside = mode === "range" && startKey && endKey && key > startKey && key < endKey;
       const isToday = cursor.year === today.getFullYear() && cursor.month === today.getMonth() && day === today.getDate();
