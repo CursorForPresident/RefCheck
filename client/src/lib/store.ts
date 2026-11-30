@@ -10,9 +10,10 @@ export type TestKind = "text" | "video";
 export type Attempt = { id: string; participant: string; roomId?: string; testKind?: TestKind; startedAt: string; submittedAt?: string; answers: Answer[]; violations: Violation[]; questionSeconds: Record<string, number>; adminComment?: string };
 export type RoomFile = { id: string; name: string; size: number; addedAt: string };
 export type StaffAdmin = { id: string; name: string; password: string; enabled: boolean };
+export type Account = { name: string; password: string; roomId: string };
 export type Room = { id: string; name: string; accessCode: string; createdAt: string; note: string; availableFrom: string; availableUntil: string; resultsVisibleAt: string; passMark: number; files: RoomFile[] };
 export type TestSettings = { accessCode: string; availableFrom: string; availableUntil: string; resultsVisibleAt: string; passMark: number };
-export type AppState = { questions: Question[]; attempts: Attempt[]; settings: TestSettings; rooms: Room[]; admins: StaffAdmin[] };
+export type AppState = { questions: Question[]; attempts: Attempt[]; settings: TestSettings; rooms: Room[]; admins: StaffAdmin[]; accounts: Account[] };
 export const DEFAULT_ROOM_ID = "room-default";
 
 const STORAGE_KEY = "refcheck-state-v1";
@@ -36,7 +37,7 @@ export const seedQuestions: Question[] = [
 const demoAttempt: Attempt = { id: "demo-001", participant: "Lea Hoffmann", startedAt: "2026-11-26T14:18:00.000Z", submittedAt: "2026-11-26T14:42:00.000Z", answers: seedQuestions.map((question, index) => ({ questionId: question.id, text: index === 0 ? "Indirekter Freistoß für die angreifende Mannschaft, da der Rückpass kontrolliert gespielt wurde und der Torwart den Ball aufnimmt." : "Beispielantwort zur Demonstration der Auswertung.", points: index < 8 ? 2 : undefined, comment: index === 0 ? "Sauber begründet und korrekt fortgesetzt." : undefined })), violations: [], questionSeconds: { q1: 94, q2: 71, q3: 83, q4: 126, q5: 62, q6: 88, q7: 104, q8: 76, q9: 91, q10: 119 }, adminComment: "Bei den letzten beiden Situationen die Spielfortsetzung noch genauer abgrenzen." };
 function defaultRoom(accessCode = defaultSettings.accessCode, settings = defaultSettings): Room { return { id: DEFAULT_ROOM_ID, name: "Hauptraum", accessCode, createdAt: "2026-01-01T00:00:00.000Z", note: "", availableFrom: settings.availableFrom, availableUntil: settings.availableUntil, resultsVisibleAt: settings.resultsVisibleAt, passMark: settings.passMark, files: [] }; }
 function hydrateRoom(room: Partial<Room> | undefined, settings: TestSettings): Room { return { id: room?.id || createId("room"), name: room?.name?.trim() || "Raum", accessCode: room?.accessCode || settings.accessCode, createdAt: room?.createdAt || new Date().toISOString(), note: room?.note ?? "", availableFrom: room?.availableFrom || settings.availableFrom, availableUntil: room?.availableUntil || settings.availableUntil, resultsVisibleAt: room?.resultsVisibleAt || settings.resultsVisibleAt, passMark: room?.passMark ?? settings.passMark, files: room?.files ?? [] }; }
-function defaultState(): AppState { return { questions: seedQuestions.map(question => ({ ...question, kind: "text", roomId: DEFAULT_ROOM_ID })), attempts: [{ ...demoAttempt, roomId: DEFAULT_ROOM_ID }], settings: defaultSettings, rooms: [defaultRoom()], admins: [] }; }
+function defaultState(): AppState { return { questions: seedQuestions.map(question => ({ ...question, kind: "text", roomId: DEFAULT_ROOM_ID })), attempts: [{ ...demoAttempt, roomId: DEFAULT_ROOM_ID }], settings: defaultSettings, rooms: [defaultRoom()], admins: [], accounts: [] }; }
 
 export function loadState(): AppState {
   if (typeof window === "undefined") return defaultState();
@@ -53,6 +54,7 @@ export function loadState(): AppState {
       settings,
       rooms,
       admins: parsed.admins ?? [],
+      accounts: parsed.accounts ?? [],
     };
   } catch { return defaultState(); }
 }
@@ -72,6 +74,9 @@ export function createRoom(name: string) { const state = loadState(); const room
 export function saveRoom(room: Room) { const state = loadState(); state.rooms = state.rooms.map(item => item.id === room.id ? room : item); if (room.id === DEFAULT_ROOM_ID) state.settings = { ...state.settings, ...roomWindow(room) }; saveState(state); }
 export function deleteRoom(id: string) { const state = loadState(); const removed = state.rooms.find(room => room.id === id); if (!removed) return null; const videoIds = state.questions.filter(question => (question.roomId ?? DEFAULT_ROOM_ID) === id && question.kind === "video").map(question => question.id); state.rooms = state.rooms.filter(room => room.id !== id); state.questions = state.questions.filter(question => (question.roomId ?? DEFAULT_ROOM_ID) !== id); if (!state.rooms.length) state.rooms = [hydrateRoom({ id: createId("room"), name: "Neuer Raum", accessCode: generateAccessCode(), createdAt: new Date().toISOString() }, state.settings)]; saveState(state); return { files: removed.files, videoIds }; }
 export function saveAdmins(admins: StaffAdmin[]) { const state = loadState(); state.admins = admins; saveState(state); }
+export function findAccount(name: string) { return loadState().accounts.find(account => account.name.toLowerCase() === name.trim().toLowerCase()); }
+export function saveAccount(name: string, password: string, roomId: string) { const state = loadState(); const trimmed = name.trim(); const index = state.accounts.findIndex(account => account.name.toLowerCase() === trimmed.toLowerCase()); const account = { name: trimmed, password, roomId }; if (index >= 0) state.accounts[index] = account; else state.accounts.unshift(account); state.admins = state.admins.map(admin => admin.name.toLowerCase() === trimmed.toLowerCase() ? { ...admin, password } : admin); saveState(state); }
+export function resetAttempt(id: string) { const state = loadState(); state.attempts = state.attempts.filter(item => item.id !== id); saveState(state); }
 export const PRIMARY_ADMIN_PASSWORD = "RefCheck!Admin_2026#Q7";
 export function matchAdmin(password: string) { if (password === PRIMARY_ADMIN_PASSWORD) return "Admin"; const person = loadState().admins.find(admin => admin.enabled && admin.password === password); return person?.name ?? null; }
 export function saveAttempt(attempt: Attempt) { const state = loadState(); const index = state.attempts.findIndex(item => item.id === attempt.id); if (index >= 0) state.attempts[index] = attempt; else state.attempts.unshift(attempt); saveState(state); }

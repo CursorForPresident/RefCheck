@@ -202,3 +202,12 @@ html { scroll-behavior: smooth; }
 .choice-option.selected i { background: #07101e; border-color: #07101e; box-shadow: inset 0 0 0 3px var(--blue); }
 .choice-option:disabled { cursor: default; opacity: .85; }
 @media (max-width: 700px) { .choice-grid, .room-card, .room-create { display: grid; }.room-card .secondary-button, .room-create .primary-button { width: 100%; } }
+.landing-grid, .admin-login { position: relative; overflow: hidden; }
+.flow-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+.landing-copy, .auth-card-wrap, .admin-login > :not(.flow-lines) { position: relative; z-index: 1; }
+.hero-rule { transform-origin: left center; }
+.secret-line { display: block; margin-top: 4px; color: #b9d0f4; font-family: ui-monospace, monospace; font-size: 12px; letter-spacing: .04em; }
+.room-create select, .file-row input { min-height: 40px; padding: 8px 10px; color: #e7e9ee; background: #101114; border: 1px solid #2c2d34; border-radius: 8px; }
+.file-row input { width: 160px; min-height: 34px; }
+.participant-admin-row { flex-wrap: wrap; }
+.table-wrap td:last-child { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }

@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useLocation } from "wouter";
 import { animate } from "animejs";
 
-const REVEAL = ".landing-copy, .auth-card, .auth-side-note, .hero-note, .hero-proof span, .metric-card, .start-card, .start-meta span, .side-panel, .notice-banner, .history-row, .question-panel, .progress-wrap, .legal-card, .submission-summary, .window-card, .admin-login, .return-warning, .form-error, .session-chip, .availability";
+const REVEAL = ".landing-copy, .auth-card, .auth-side-note, .hero-note, .hero-proof span, .metric-card, .start-card, .start-meta span, .side-panel, .notice-banner, .history-row, .question-panel, .progress-wrap, .legal-card, .submission-summary, .window-card, .admin-login, .return-warning, .form-error, .session-chip, .availability, .admin-stat, .room-card, .settings-card, .file-row, .participant-admin-row";
 const PRESS = "button, .primary-button, .secondary-button, .submit-button, .nav-link, .icon-button";
 const HOVER = ".primary-button, .secondary-button, .submit-button, .nav-link, .metric-card, .start-card, .notice-banner, .legal-card, .history-row";
 
@@ -50,6 +50,16 @@ export function MotionLayer() {
       cleanups.push(() => animation.revert());
     });
 
+    document.querySelectorAll<HTMLElement>(".hero-rule").forEach(rule => {
+      const animation = animate(rule, { scaleX: [0, 1], duration: 900, ease: "outExpo" });
+      cleanups.push(() => animation.revert());
+    });
+
+    document.querySelectorAll<HTMLElement>(".metric-icon, .admin-login-mark, .auth-icon").forEach((icon, index) => {
+      const animation = animate(icon, { rotate: [0, 7, 0], duration: 3200, delay: index * 140, loop: true, ease: "inOutSine" });
+      cleanups.push(() => animation.revert());
+    });
+
     document.querySelectorAll<HTMLElement>(".eyebrow-line").forEach(line => {
       const animation = animate(line, {
         scaleX: [0, 1],
@@ -74,7 +84,7 @@ export function MotionLayer() {
           duration: 620,
           ease: "outCubic",
         });
-        const figure = node.matches(".metric-card") ? node.querySelector("strong") : null;
+        const figure = node.matches(".metric-card, .admin-stat") ? node.querySelector("strong") : null;
         const raw = figure?.textContent ?? "";
         const match = raw.match(/\d+/);
         if (figure && match) {
