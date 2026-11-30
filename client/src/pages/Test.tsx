@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Clock3, Info, 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { VideoQuestion } from "@/components/VideoQuestion";
-import { Attempt, Answer, createId, DEFAULT_ROOM_ID, formatDuration, formatTime, formatWindow, getActiveRoomId, getSession, isTestAvailable, loadState, questionsByKind, saveAttempt, type TestKind } from "@/lib/store";
+import { Attempt, Answer, createId, DEFAULT_ROOM_ID, findRoom, formatDuration, formatTime, formatWindow, getActiveRoomId, getSession, isTestAvailable, loadState, questionsByKind, roomWindow, saveAttempt, type TestKind } from "@/lib/store";
 
 export default function Test() {
   const [, navigate] = useLocation();
@@ -11,9 +11,10 @@ export default function Test() {
   const roomId = getActiveRoomId();
   const testKind: TestKind = new URLSearchParams(window.location.search).get("art") === "video" ? "video" : "text";
   const questions = useMemo(() => questionsByKind(state, roomId, testKind), [state, roomId, testKind]);
-  const available = isTestAvailable(state.settings);
+  const room = findRoom(state, roomId);
+  const available = isTestAvailable(roomWindow(room));
   const [attempt, setAttempt] = useState<Attempt | null>(() => {
-    if (!participant || !isTestAvailable(loadState().settings)) return null;
+    const loaded = loadState(); if (!participant || !isTestAvailable(roomWindow(findRoom(loaded, getActiveRoomId())))) return null;
     const kind: TestKind = new URLSearchParams(window.location.search).get("art") === "video" ? "video" : "text";
     const existing = loadState().attempts.find(item => item.participant === participant && !item.submittedAt && (item.roomId ?? DEFAULT_ROOM_ID) === getActiveRoomId() && (item.testKind ?? "text") === kind);
     if (existing) return existing;
@@ -91,7 +92,7 @@ export default function Test() {
   }, [attempt?.id, current, isSubmitted, questions, testActive]);
 
   if (!participant) { navigate("/"); return null; }
-  if (!available) return <div className="app-shell"><header className="test-topbar"><Link href="/" className="brand"><span className="brand-mark">R/</span><span><strong>REFCHECK</strong><small>RULE TEST SYSTEM</small></span></Link><Link href="/" className="exit-test"><ArrowLeft size={15} /> Übersicht</Link></header><main className="closed-state"><div className="closed-icon"><Clock3 size={25} /></div><div className="eyebrow"><span className="eyebrow-line" /> TESTZEITRAUM</div><h1>Der Test ist<br /><em>gerade geschlossen.</em></h1><p className="muted">Die Prüfungsleitung hat dieses Zeitfenster festgelegt:</p><div className="window-card"><span>VERFÜGBARKEIT</span><strong>{formatWindow(state.settings)}</strong></div><Link href="/" className="secondary-button">Zur Übersicht <ArrowRight size={16} /></Link></main></div>;
+  if (!available) return <div className="app-shell"><header className="test-topbar"><Link href="/" className="brand"><span className="brand-mark">R/</span><span><strong>REFCHECK</strong><small>RULE TEST SYSTEM</small></span></Link><Link href="/" className="exit-test"><ArrowLeft size={15} /> Übersicht</Link></header><main className="closed-state"><div className="closed-icon"><Clock3 size={25} /></div><div className="eyebrow"><span className="eyebrow-line" /> TESTZEITRAUM</div><h1>Der Test ist<br /><em>gerade geschlossen.</em></h1><p className="muted">Die Prüfungsleitung hat dieses Zeitfenster festgelegt:</p><div className="window-card"><span>VERFÜGBARKEIT</span><strong>{formatWindow(roomWindow(room))}</strong></div><Link href="/" className="secondary-button">Zur Übersicht <ArrowRight size={16} /></Link></main></div>;
   if (!attempt || questions.length < 1) return <div className="center-state">{testKind === "video" ? "Für den Videotest sind noch keine Sequenzen hinterlegt." : "Für den Regeltest sind noch keine Fragen hinterlegt."}</div>;
 
   const question = questions[current];

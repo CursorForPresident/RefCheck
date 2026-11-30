@@ -163,6 +163,15 @@ html { scroll-behavior: smooth; }
 .room-create input { margin: 0; }
 .room-list { display: grid; gap: 10px; margin-top: 16px; }
 .room-card { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px; background: #151518; border: 1px solid #26272d; border-radius: 7px; }
+.room-card.selected { border-color: #6fa8ff; }
+.room-pick { display: grid; flex: 1; padding: 0; color: inherit; background: transparent; text-align: left; }
+.room-desk { display: grid; gap: 12px; }
+.room-desk textarea { min-height: 78px; margin-top: 8px; }
+.room-files { margin-top: 12px; padding: 18px 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 9px; }
+.file-list { display: grid; margin-top: 12px; }
+.file-row, .file-list .file-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 0; color: #d5d7de; background: transparent; border-top: 1px solid #25262b; text-align: left; }
+.file-row span, .file-row button:first-child { display: grid; flex: 1; background: transparent; color: inherit; text-align: left; }
+.file-row small, .file-row button small { color: #7d808a; font-size: 10px; }
 .room-card strong { display: block; font-size: 14px; }
 .room-card span { display: block; margin-top: 6px; color: #b9d0f4; font-family: ui-monospace, monospace; letter-spacing: .08em; font-size: 12px; }
 .video-stage { display: grid; gap: 16px; margin-top: 22px; }
