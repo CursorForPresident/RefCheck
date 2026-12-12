@@ -7,7 +7,7 @@ import { RoomFiles } from "@/components/RoomFiles";
 import { areResultsVisible, attemptQuestions, clearSession, findAccount, findRoom, findRoomByCode, formatDate, formatWindow, getActiveRoomId, getSession, isTestAvailable, loadState, maxPoints, questionsByKind, roomWindow, saveAccount, setSession, totalPoints } from "@/lib/store";
 
 function Brand() { return <Link href="/" className="brand"><span className="brand-mark">R/</span><span><strong>REFCHECK</strong><small>RULE TEST SYSTEM</small></span></Link>; }
-function Header({ signedIn, onLogout }: { signedIn: boolean; onLogout: () => void }) { return <header className="topbar"><Brand /><nav className="topnav"><span className="live-dot"><i /> SYSTEM ONLINE</span><Link href="/admin" className="nav-link">Admin-Zugang <ArrowRight size={14} /></Link>{signedIn && <button className="icon-button" onClick={onLogout} title="Abmelden"><LogOut size={17} /></button>}</nav></header>; }
+function Header({ signedIn, onLogout }: { signedIn: boolean; onLogout: () => void }) { return <header className="topbar"><Brand /><nav className="topnav"><span className="live-dot"><i /> System online</span><Link href="/admin" className="nav-link">Admin-Zugang <ArrowRight size={14} /></Link>{signedIn && <button className="icon-button" onClick={onLogout} title="Abmelden"><LogOut size={17} /></button>}</nav></header>; }
 
 export default function Home() {
   const [, navigate] = useLocation();
