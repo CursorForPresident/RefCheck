@@ -17,10 +17,10 @@ function Router() {
     <AnimatePresence mode="wait">
       <motion.div
         key={location}
-        initial={{ opacity: 0, y: 14 }}
+        initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -10 }}
-        transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+        exit={{ opacity: 0, y: -8 }}
+        transition={{ type: "spring", stiffness: 280, damping: 30, mass: 0.8 }}
       >
         <Switch>
           <Route path="/" component={Home} />
