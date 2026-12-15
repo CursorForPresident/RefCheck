@@ -10,7 +10,7 @@ export default function Test() {
   const [state] = useState(loadState());
   const roomId = getActiveRoomId();
   const params = new URLSearchParams(window.location.search);
-  const preview = params.get("probe") === "1";
+  const preview = params.get("probe") === "1" && sessionStorage.getItem("refcheck-admin") === "1";
   const exam = findExam(state, params.get("id") ?? "");
   const testKind: TestKind = exam?.kind ?? (params.get("art") === "video" ? "video" : "text");
   const questions = useMemo(() => exam ? state.questions.filter(question => question.examId === exam.id).sort((a, b) => a.order - b.order) : questionsByKind(state, roomId, testKind), [state, roomId, testKind, exam]);
@@ -19,12 +19,12 @@ export default function Test() {
   const [attempt, setAttempt] = useState<Attempt | null>(() => {
     const loaded = loadState();
     const query = new URLSearchParams(window.location.search);
-    const probe = query.get("probe") === "1";
+    const probe = query.get("probe") === "1" && sessionStorage.getItem("refcheck-admin") === "1";
     const chosen = findExam(loaded, query.get("id") ?? "");
     const kind: TestKind = chosen?.kind ?? (query.get("art") === "video" ? "video" : "text");
     if (!probe && (!participant || !isTestAvailable(chosen ?? scheduleFor(findRoom(loaded, getActiveRoomId()), kind)))) return null;
     const sameAttempt = (item: Attempt) => item.participant === participant && item.examId === chosen?.id && (item.testKind ?? "text") === kind;
-    if (!probe && kind === "video") { const finished = loaded.attempts.find(item => sameAttempt(item) && item.submittedAt); if (finished) return finished; }
+    if (!probe) { const finished = loaded.attempts.find(item => sameAttempt(item) && item.submittedAt); if (finished) return finished; }
     if (!probe) { const existing = loaded.attempts.find(item => sameAttempt(item) && !item.submittedAt); if (existing) return existing; }
     const fresh: Attempt = { id: createId("attempt"), participant: participant || "Vorschau", roomId: chosen?.roomId ?? getActiveRoomId(), examId: chosen?.id, testKind: kind, startedAt: new Date().toISOString(), answers: [], violations: [], questionSeconds: {} };
     if (!probe) saveAttempt(fresh);
