@@ -3,20 +3,19 @@ import { Clock3, Film } from "lucide-react";
 import { cardChoices, restartChoices, type Answer, type CardChoice, type Question, type RestartChoice } from "@/lib/store";
 import { loadVideo } from "@/lib/media";
 
-const ANSWER_SECONDS = 10;
 
-export function VideoQuestion({ question, answer, active, onAnswer }: { question: Question; answer?: Answer; active: boolean; onAnswer: (patch: Partial<Answer>) => void }) {
+export function VideoQuestion({ question, answer, active, seconds = 10, onAnswer }: { question: Question; answer?: Answer; active: boolean; seconds?: number; onAnswer: (patch: Partial<Answer>) => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [src, setSrc] = useState("");
   const [phase, setPhase] = useState<"loading" | "playing" | "answering" | "locked">(answer?.timedOut || (answer?.restart && answer.card) ? "locked" : "loading");
-  const [secondsLeft, setSecondsLeft] = useState(ANSWER_SECONDS);
+  const [secondsLeft, setSecondsLeft] = useState(seconds);
   const [missing, setMissing] = useState(false);
 
   useEffect(() => {
     let url = "";
     let cancelled = false;
     setPhase(answer?.timedOut || (answer?.restart && answer.card) ? "locked" : "loading");
-    setSecondsLeft(ANSWER_SECONDS);
+    setSecondsLeft(seconds);
     setMissing(false);
     void loadVideo(question.id).then(file => {
       if (cancelled) return;
@@ -70,7 +69,7 @@ export function VideoQuestion({ question, answer, active, onAnswer }: { question
     {(phase === "answering" || phase === "locked") && <>
       <div className={`answer-clock ${locked ? "done" : "running"}`}>
         <div className="time-ring" aria-hidden="true"><svg viewBox="0 0 72 72"><circle className="time-track" cx="36" cy="36" r="30" /><circle className="time-arc" cx="36" cy="36" r="30" /></svg><strong>{secondsLeft}</strong></div>
-        <Clock3 size={16} /><span>{locked ? "Zeit abgelaufen. Die Auswahl ist gespeichert." : "Zeit für deine Entscheidung"}</span><i style={{ width: `${(secondsLeft / ANSWER_SECONDS) * 100}%` }} />
+        <Clock3 size={16} /><span>{locked ? "Zeit abgelaufen. Die Auswahl ist gespeichert." : `${seconds} Sekunden für deine Entscheidung`}</span><i style={{ width: `${(secondsLeft / seconds) * 100}%` }} />
       </div>
       <div className="choice-block"><span className="label">SPIELFORTSETZUNG</span><div className="choice-grid">{restartChoices.map(choice => <button type="button" key={choice} className={`choice-option ${answer?.restart === choice ? "selected" : ""}`} disabled={locked} onClick={() => chooseRestart(choice)}><i />{choice}</button>)}</div></div>
       <div className="choice-block"><span className="label">PERSÖNLICHE STRAFE</span><div className="choice-grid">{cardChoices.map(choice => <button type="button" key={choice} className={`choice-option ${answer?.card === choice ? "selected" : ""}`} disabled={locked} onClick={() => chooseCard(choice)}><i />{choice}</button>)}</div></div>

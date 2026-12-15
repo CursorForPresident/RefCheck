@@ -221,6 +221,12 @@ html { scroll-behavior: smooth; }
 .test-split h2 { font-size: 22px; letter-spacing: -.04em; }
 .test-split .primary-button { justify-self: start; margin-top: 8px; }
 .test-area { margin-top: 22px; padding-top: 8px; border-top: 1px solid var(--line); }
+.exam-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-top: 18px; }
+.exam-card { display: grid; gap: 8px; align-content: start; padding: 16px; background: #fff; border: 1px solid var(--border); border-radius: var(--radius); }
+.exam-open { display: grid; gap: 4px; padding: 0; background: transparent; text-align: left; color: var(--foreground); }
+.exam-open span, .exam-card .muted { color: var(--muted-foreground); font-size: 12px; }
+.exam-actions { display: flex; gap: 8px; align-items: center; }
+.question-time { margin-left: 12px; color: var(--accent-foreground); font-size: 12px; }
 .file-button { position: relative; overflow: hidden; cursor: pointer; }
 .file-button input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .progress-segments { grid-template-columns: repeat(auto-fit, minmax(34px, 1fr)); }

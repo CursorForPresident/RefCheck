@@ -3,11 +3,12 @@ export type RestartChoice = "Weiterspielen" | "indirekter Freistoß" | "direkter
 export type CardChoice = "keine Karte" | "gelbe Karte" | "rote Karte";
 export const restartChoices: RestartChoice[] = ["Weiterspielen", "indirekter Freistoß", "direkter Freistoß", "Strafstoß"];
 export const cardChoices: CardChoice[] = ["keine Karte", "gelbe Karte", "rote Karte"];
-export type Question = { id: string; order: number; prompt: string; hint: string; kind?: QuestionKind; videoName?: string; roomId?: string; maxPoints?: number };
+export type Question = { id: string; order: number; prompt: string; hint: string; kind?: QuestionKind; videoName?: string; roomId?: string; examId?: string; maxPoints?: number; secondsLimit?: number };
 export type Violation = { id: string; leftAt: string; returnedAt: string; durationSeconds: number };
 export type Answer = { questionId: string; text: string; points?: number; comment?: string; restart?: RestartChoice; card?: CardChoice; timedOut?: boolean };
 export type TestKind = "text" | "video";
-export type Attempt = { id: string; participant: string; roomId?: string; testKind?: TestKind; startedAt: string; submittedAt?: string; answers: Answer[]; violations: Violation[]; questionSeconds: Record<string, number>; adminComment?: string };
+export type Attempt = { id: string; participant: string; roomId?: string; examId?: string; testKind?: TestKind; startedAt: string; submittedAt?: string; answers: Answer[]; violations: Violation[]; questionSeconds: Record<string, number>; adminComment?: string };
+export type Exam = { id: string; roomId: string; name: string; kind: TestKind; availableFrom: string; availableUntil: string; resultsVisibleAt: string };
 export type RoomFile = { id: string; name: string; size: number; addedAt: string };
 export type NewsItem = { id: string; title: string; body: string; createdAt: string };
 export type StaffAdmin = { id: string; name: string; password: string; enabled: boolean };
@@ -15,7 +16,7 @@ export type Account = { name: string; password: string; roomId: string };
 export type TestSchedule = { availableFrom: string; availableUntil: string; resultsVisibleAt: string };
 export type Room = { id: string; name: string; accessCode: string; createdAt: string; note: string; availableFrom: string; availableUntil: string; resultsVisibleAt: string; passMark: number; files: RoomFile[]; news: NewsItem[]; textSchedule?: TestSchedule; videoSchedule?: TestSchedule };
 export type TestSettings = { accessCode: string; availableFrom: string; availableUntil: string; resultsVisibleAt: string; passMark: number };
-export type AppState = { questions: Question[]; attempts: Attempt[]; settings: TestSettings; rooms: Room[]; admins: StaffAdmin[]; accounts: Account[] };
+export type AppState = { questions: Question[]; attempts: Attempt[]; settings: TestSettings; rooms: Room[]; admins: StaffAdmin[]; accounts: Account[]; exams: Exam[] };
 export const DEFAULT_ROOM_ID = "room-default";
 
 const STORAGE_KEY = "refcheck-state-v1";
@@ -40,7 +41,8 @@ const demoAttempt: Attempt = { id: "demo-001", participant: "Lea Hoffmann", star
 function defaultRoom(accessCode = defaultSettings.accessCode, settings = defaultSettings): Room { return { id: DEFAULT_ROOM_ID, name: "Hauptraum", accessCode, createdAt: "2026-01-01T00:00:00.000Z", note: "", availableFrom: settings.availableFrom, availableUntil: settings.availableUntil, resultsVisibleAt: settings.resultsVisibleAt, passMark: settings.passMark, files: [], news: [] }; }
 function blankSchedule(settings: TestSettings): TestSchedule { return { availableFrom: settings.availableFrom, availableUntil: settings.availableUntil, resultsVisibleAt: settings.resultsVisibleAt }; }
 function hydrateRoom(room: Partial<Room> | undefined, settings: TestSettings): Room { const fallback = blankSchedule({ ...settings, availableFrom: room?.availableFrom || settings.availableFrom, availableUntil: room?.availableUntil || settings.availableUntil, resultsVisibleAt: room?.resultsVisibleAt || settings.resultsVisibleAt, accessCode: settings.accessCode, passMark: settings.passMark }); return { id: room?.id || createId("room"), name: room?.name?.trim() || "Raum", accessCode: room?.accessCode || settings.accessCode, createdAt: room?.createdAt || new Date().toISOString(), note: room?.note ?? "", availableFrom: fallback.availableFrom, availableUntil: fallback.availableUntil, resultsVisibleAt: fallback.resultsVisibleAt, passMark: room?.passMark ?? settings.passMark, files: room?.files ?? [], news: room?.news ?? [], textSchedule: room?.textSchedule ?? fallback, videoSchedule: room?.videoSchedule ?? fallback }; }
-function defaultState(): AppState { return { questions: seedQuestions.map(question => ({ ...question, kind: "text", roomId: DEFAULT_ROOM_ID })), attempts: [{ ...demoAttempt, roomId: DEFAULT_ROOM_ID }], settings: defaultSettings, rooms: [defaultRoom()], admins: [], accounts: [] }; }
+const defaultExam: Exam = { id: "exam-default", roomId: DEFAULT_ROOM_ID, name: "Regeltest", kind: "text", availableFrom: defaultSettings.availableFrom, availableUntil: defaultSettings.availableUntil, resultsVisibleAt: defaultSettings.resultsVisibleAt };
+function defaultState(): AppState { return { questions: seedQuestions.map(question => ({ ...question, kind: "text" as const, roomId: DEFAULT_ROOM_ID, examId: defaultExam.id, secondsLimit: 180 })), attempts: [{ ...demoAttempt, roomId: DEFAULT_ROOM_ID, examId: defaultExam.id, testKind: "text" }], settings: defaultSettings, rooms: [defaultRoom()], admins: [], accounts: [], exams: [defaultExam] }; }
 
 export function loadState(): AppState {
   if (typeof window === "undefined") return defaultState();
@@ -48,16 +50,19 @@ export function loadState(): AppState {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) { const state = defaultState(); window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); return state; }
     const parsed = JSON.parse(raw) as Partial<AppState>;
-    if (!parsed.questions?.length) return defaultState();
+    if (!parsed.questions?.length && !parsed.exams?.length) return defaultState();
     const settings = { ...defaultSettings, ...parsed.settings };
     const rooms = (parsed.rooms?.length ? parsed.rooms : [defaultRoom(settings.accessCode, settings)]).map(room => hydrateRoom(room, settings));
+    const questions = (parsed.questions ?? []).map(question => ({ ...question, kind: question.kind ?? "text" as const, roomId: question.roomId ?? DEFAULT_ROOM_ID, maxPoints: questionPoints(question), secondsLimit: question.secondsLimit ?? (question.kind === "video" ? 10 : 180) }));
+    const bundled = attachExams(rooms, questions, parsed.exams ?? [], settings);
     return {
-      questions: parsed.questions.map(question => ({ ...question, kind: question.kind ?? "text", roomId: question.roomId ?? DEFAULT_ROOM_ID, maxPoints: questionPoints(question) })),
-      attempts: (parsed.attempts ?? []).map(attempt => ({ ...attempt, roomId: attempt.roomId ?? DEFAULT_ROOM_ID, questionSeconds: attempt.questionSeconds ?? {} })),
+      questions: bundled.questions,
+      attempts: (parsed.attempts ?? []).map(attempt => ({ ...attempt, roomId: attempt.roomId ?? DEFAULT_ROOM_ID, examId: attempt.examId ?? bundled.exams.find(exam => exam.roomId === (attempt.roomId ?? DEFAULT_ROOM_ID) && exam.kind === (attempt.testKind ?? "text"))?.id, questionSeconds: attempt.questionSeconds ?? {}, testKind: attempt.testKind ?? "text" })),
       settings,
       rooms,
       admins: parsed.admins ?? [],
       accounts: parsed.accounts ?? [],
+      exams: bundled.exams,
     };
   } catch { return defaultState(); }
 }
@@ -68,7 +73,29 @@ export function getActiveRoomId() { return typeof window === "undefined" ? DEFAU
 export function clearSession() { if (typeof window !== "undefined") { window.localStorage.removeItem(SESSION_KEY); window.localStorage.removeItem(ROOM_KEY); } }
 export function roomQuestions(state: AppState, roomId = DEFAULT_ROOM_ID) { return state.questions.filter(question => (question.roomId ?? DEFAULT_ROOM_ID) === roomId).sort((a, b) => a.order - b.order); }
 export function questionsByKind(state: AppState, roomId: string, kind: TestKind) { return roomQuestions(state, roomId).filter(question => (question.kind ?? "text") === kind); }
-export function attemptQuestions(state: AppState, attempt: Attempt) { return questionsByKind(state, attempt.roomId ?? DEFAULT_ROOM_ID, attempt.testKind ?? "text"); }
+export function examQuestions(state: AppState, examId: string) { return state.questions.filter(question => question.examId === examId).sort((a, b) => a.order - b.order); }
+export function roomExams(state: AppState, roomId = DEFAULT_ROOM_ID) { return state.exams.filter(exam => exam.roomId === roomId); }
+export function findExam(state: AppState, examId: string) { return state.exams.find(exam => exam.id === examId); }
+export function attemptQuestions(state: AppState, attempt: Attempt) { if (attempt.examId) return examQuestions(state, attempt.examId); return questionsByKind(state, attempt.roomId ?? DEFAULT_ROOM_ID, attempt.testKind ?? "text"); }
+function attachExams(rooms: Room[], questions: Question[], exams: Exam[], settings: TestSettings) {
+  const next = [...exams];
+  const linked = questions.map(question => {
+    if (question.examId && next.some(exam => exam.id === question.examId)) return question;
+    const roomId = question.roomId ?? DEFAULT_ROOM_ID;
+    const kind = question.kind ?? "text";
+    let exam = next.find(item => item.roomId === roomId && item.kind === kind && item.name === (kind === "video" ? "Videotest" : "Regeltest"));
+    if (!exam) {
+      const room = rooms.find(item => item.id === roomId);
+      const schedule = room ? scheduleFor(room, kind) : blankSchedule(settings);
+      exam = { id: createId("exam"), roomId, name: kind === "video" ? "Videotest" : "Regeltest", kind, ...schedule };
+      next.push(exam);
+    }
+    return { ...question, examId: exam.id };
+  });
+  return { exams: next, questions: linked };
+}
+export function saveExam(exam: Exam, questions: Question[]) { const state = loadState(); const index = state.exams.findIndex(item => item.id === exam.id); if (index >= 0) state.exams[index] = exam; else state.exams.unshift(exam); const rest = state.questions.filter(question => question.examId !== exam.id); state.questions = [...rest, ...questions.map((question, order) => ({ ...question, order: order + 1, examId: exam.id, roomId: exam.roomId, kind: exam.kind, maxPoints: questionPoints(question), secondsLimit: Math.max(5, Number(question.secondsLimit) || (exam.kind === "video" ? 10 : 120)) }))]; saveState(state); }
+export function deleteExam(id: string) { const state = loadState(); const removed = state.questions.filter(question => question.examId === id && question.kind === "video").map(question => question.id); state.exams = state.exams.filter(exam => exam.id !== id); state.questions = state.questions.filter(question => question.examId !== id); saveState(state); return removed; }
 export function findRoomByCode(state: AppState, code: string) { const normalized = code.trim().toUpperCase(); return state.rooms.find(room => room.accessCode.toUpperCase() === normalized); }
 export function findRoom(state: AppState, roomId = DEFAULT_ROOM_ID): Room { return state.rooms.find(room => room.id === roomId) ?? state.rooms[0] ?? hydrateRoom({ id: DEFAULT_ROOM_ID, name: "Hauptraum" }, state.settings); }
 export function roomWindow(room: Room): TestSettings { return { accessCode: room.accessCode, availableFrom: room.availableFrom, availableUntil: room.availableUntil, resultsVisibleAt: room.resultsVisibleAt, passMark: room.passMark }; }
