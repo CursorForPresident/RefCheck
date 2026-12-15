@@ -296,4 +296,9 @@ html { scroll-behavior: smooth; }
 .news-card small { display: block; margin-top: 8px; color: #6a7080; }
 .file-row input { width: 160px; min-height: 34px; }
 .participant-admin-row { flex-wrap: wrap; }
-.table-wrap td:last-child { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+.table-wrap td:last-child:has(button) { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+.test-schedule { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .85fr); gap: 12px; margin: 14px 0; }
+.admin-content, .question-manager, .settings-card, .table-card, .manager-question { min-width: 0; }
+.question-manager .secondary-button, .question-manager .file-button { background: #fff; color: #0f172a; border: 1px solid #e2e8f0; }
+.availability { flex-wrap: wrap; }
+@media (max-width: 900px) { .test-schedule, .test-split { grid-template-columns: 1fr; } }
