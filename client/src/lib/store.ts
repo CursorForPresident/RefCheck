@@ -3,7 +3,7 @@ export type RestartChoice = "Weiterspielen" | "indirekter Freistoß" | "direkter
 export type CardChoice = "keine Karte" | "gelbe Karte" | "rote Karte";
 export const restartChoices: RestartChoice[] = ["Weiterspielen", "indirekter Freistoß", "direkter Freistoß", "Strafstoß"];
 export const cardChoices: CardChoice[] = ["keine Karte", "gelbe Karte", "rote Karte"];
-export type Question = { id: string; order: number; prompt: string; hint: string; kind?: QuestionKind; videoName?: string; roomId?: string };
+export type Question = { id: string; order: number; prompt: string; hint: string; kind?: QuestionKind; videoName?: string; roomId?: string; maxPoints?: number };
 export type Violation = { id: string; leftAt: string; returnedAt: string; durationSeconds: number };
 export type Answer = { questionId: string; text: string; points?: number; comment?: string; restart?: RestartChoice; card?: CardChoice; timedOut?: boolean };
 export type TestKind = "text" | "video";
@@ -50,7 +50,7 @@ export function loadState(): AppState {
     const settings = { ...defaultSettings, ...parsed.settings };
     const rooms = (parsed.rooms?.length ? parsed.rooms : [defaultRoom(settings.accessCode, settings)]).map(room => hydrateRoom(room, settings));
     return {
-      questions: parsed.questions.map(question => ({ ...question, kind: question.kind ?? "text", roomId: question.roomId ?? DEFAULT_ROOM_ID })),
+      questions: parsed.questions.map(question => ({ ...question, kind: question.kind ?? "text", roomId: question.roomId ?? DEFAULT_ROOM_ID, maxPoints: questionPoints(question) })),
       attempts: (parsed.attempts ?? []).map(attempt => ({ ...attempt, roomId: attempt.roomId ?? DEFAULT_ROOM_ID, questionSeconds: attempt.questionSeconds ?? {} })),
       settings,
       rooms,
@@ -70,9 +70,10 @@ export function attemptQuestions(state: AppState, attempt: Attempt) { return que
 export function findRoomByCode(state: AppState, code: string) { const normalized = code.trim().toUpperCase(); return state.rooms.find(room => room.accessCode.toUpperCase() === normalized); }
 export function findRoom(state: AppState, roomId = DEFAULT_ROOM_ID): Room { return state.rooms.find(room => room.id === roomId) ?? state.rooms[0] ?? hydrateRoom({ id: DEFAULT_ROOM_ID, name: "Hauptraum" }, state.settings); }
 export function roomWindow(room: Room): TestSettings { return { accessCode: room.accessCode, availableFrom: room.availableFrom, availableUntil: room.availableUntil, resultsVisibleAt: room.resultsVisibleAt, passMark: room.passMark }; }
-export function maxPoints(count: number) { return count * 2; }
+export function questionPoints(question: { maxPoints?: number }) { const value = Number(question.maxPoints); return Number.isFinite(value) && value >= 0 ? Math.round(value) : 2; }
+export function maxPoints(input: number | { maxPoints?: number }[]) { return typeof input === "number" ? input * 2 : input.reduce((sum, question) => sum + questionPoints(question), 0); }
 export function createRoom(name: string) { const state = loadState(); const room = hydrateRoom({ id: createId("room"), name: name.trim() || "Neuer Raum", accessCode: generateAccessCode(), createdAt: new Date().toISOString() }, state.settings); state.rooms = [room, ...state.rooms]; saveState(state); return room; }
-export function saveRoom(room: Room) { const state = loadState(); state.rooms = state.rooms.map(item => item.id === room.id ? room : item); if (room.id === DEFAULT_ROOM_ID) state.settings = { ...state.settings, ...roomWindow(room) }; saveState(state); }
+export function saveRoom(room: Room) { const state = loadState(); const existing = state.rooms.find(item => item.id === room.id); const next = { ...room, accessCode: existing?.accessCode || room.accessCode }; state.rooms = state.rooms.map(item => item.id === room.id ? next : item); if (room.id === DEFAULT_ROOM_ID) state.settings = { ...state.settings, ...roomWindow(next), accessCode: state.settings.accessCode }; saveState(state); }
 export function deleteRoom(id: string) { const state = loadState(); const removed = state.rooms.find(room => room.id === id); if (!removed) return null; const videoIds = state.questions.filter(question => (question.roomId ?? DEFAULT_ROOM_ID) === id && question.kind === "video").map(question => question.id); state.rooms = state.rooms.filter(room => room.id !== id); state.questions = state.questions.filter(question => (question.roomId ?? DEFAULT_ROOM_ID) !== id); if (!state.rooms.length) state.rooms = [hydrateRoom({ id: createId("room"), name: "Neuer Raum", accessCode: generateAccessCode(), createdAt: new Date().toISOString() }, state.settings)]; saveState(state); return { files: removed.files, videoIds }; }
 export function saveAdmins(admins: StaffAdmin[]) { const state = loadState(); state.admins = admins; saveState(state); }
 export function findAccount(name: string) { return loadState().accounts.find(account => account.name.toLowerCase() === name.trim().toLowerCase()); }
@@ -83,7 +84,7 @@ export function matchAdmin(password: string) { if (password === PRIMARY_ADMIN_PA
 export function saveAttempt(attempt: Attempt) { const state = loadState(); const index = state.attempts.findIndex(item => item.id === attempt.id); if (index >= 0) state.attempts[index] = attempt; else state.attempts.unshift(attempt); saveState(state); }
 export function removeParticipant(participant: string) { const state = loadState(); state.attempts = state.attempts.filter(item => item.participant !== participant); saveState(state); }
 export function saveQuestions(questions: Question[]) { const state = loadState(); const roomIds = new Set(questions.map(question => question.roomId ?? DEFAULT_ROOM_ID)); const kept = state.questions.filter(question => !roomIds.has(question.roomId ?? DEFAULT_ROOM_ID)); state.questions = [...kept, ...questions.map((question, index) => ({ ...question, order: index + 1, kind: question.kind ?? "text", roomId: question.roomId ?? DEFAULT_ROOM_ID }))]; saveState(state); }
-export function saveSettings(settings: TestSettings) { const state = loadState(); state.settings = settings; state.rooms = state.rooms.map(room => room.id === DEFAULT_ROOM_ID ? { ...room, accessCode: settings.accessCode } : room); saveState(state); }
+export function saveSettings(settings: TestSettings) { const state = loadState(); state.settings = { ...settings, accessCode: state.settings.accessCode }; state.rooms = state.rooms.map(room => room.id === DEFAULT_ROOM_ID ? { ...room, availableFrom: settings.availableFrom, availableUntil: settings.availableUntil, resultsVisibleAt: settings.resultsVisibleAt, passMark: settings.passMark } : room); saveState(state); }
 export function generateAccessCode() { const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const part = (length: number) => Array.from({ length }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join(""); return `RC-${part(4)}-${part(4)}-${part(4)}`; }
 export function isTestAvailable(settings: TestSettings, now = new Date()) { const from = new Date(settings.availableFrom).getTime(); const until = new Date(settings.availableUntil).getTime(); return Number.isFinite(from) && Number.isFinite(until) && now.getTime() >= from && now.getTime() <= until; }
 export function areResultsVisible(settings: TestSettings, now = new Date()) { return now.getTime() >= new Date(settings.resultsVisibleAt).getTime(); }

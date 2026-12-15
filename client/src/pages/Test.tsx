@@ -42,6 +42,28 @@ export default function Test() {
   useEffect(() => { if (attempt) saveAttempt(attempt); }, [attempt]);
 
   useEffect(() => {
+    if (testKind !== "video" || !testActive || isSubmitted || !attempt) return;
+    const question = questions[current];
+    const saved = attempt.answers.find(item => item.questionId === question?.id);
+    const ready = Boolean(saved && (saved.timedOut || (saved.restart && saved.card)));
+    if (!ready) return;
+    const timer = window.setTimeout(() => {
+      if (current < questions.length - 1) setCurrent(value => value + 1);
+      else {
+        setAttempt(previous => {
+          if (!previous || previous.submittedAt) return previous;
+          const submitted = { ...previous, submittedAt: new Date().toISOString() };
+          saveAttempt(submitted);
+          setIsSubmitted(true);
+          setTestActive(false);
+          return submitted;
+        });
+      }
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [attempt, current, isSubmitted, questions, testActive, testKind]);
+
+  useEffect(() => {
     if (!participant || !attempt || isSubmitted || !testActive) return;
     const markAway = () => {
       if (awayStarted.current) return;
@@ -108,7 +130,6 @@ export default function Test() {
   const isAnswered = (item: Answer | undefined, kind: string | undefined) => kind === "video" ? Boolean(item && (item.timedOut || (item.restart && item.card))) : Boolean(item?.text.trim());
   const answeredCount = questions.filter(item => isAnswered(attempt.answers.find(answer => answer.questionId === item.id), item.kind)).length;
   const videoLinear = testKind === "video";
-  const currentReady = isAnswered(attempt.answers.find(item => item.questionId === question.id), question.kind);
   const questionTime = attempt.questionSeconds[question.id] ?? 0;
 
   const updateAnswer = (patch: Partial<Answer> & { text?: string }) => setAttempt(previous => {
@@ -134,6 +155,6 @@ export default function Test() {
       {showReturnWarning && <div className="return-warning"><div className="warning-icon"><ShieldAlert size={18} /></div><div><strong>Tabwechsel erkannt und gespeichert</strong><span>Der Vorgang wurde sofort protokolliert. Dauer: {formatDuration(attempt.violations.at(-1)?.durationSeconds ?? 0)}.</span></div><button onClick={() => setShowReturnWarning(false)}><X size={15} /></button></div>}
       <div className="progress-wrap"><div className="progress-top"><span>FORTSCHRITT</span><strong>{String(current + 1).padStart(2, "0")} <i>/</i> {questions.length}</strong></div><div className="progress-segments">{questions.map((item, index) => <button key={item.id} className={`${index === current ? "active" : ""} ${isAnswered(attempt.answers.find(a => a.questionId === item.id), item.kind) ? "done" : ""}`} onClick={() => { if (!videoLinear) setCurrent(index); }} disabled={videoLinear} aria-label={`Frage ${index + 1}`}><span>{String(index + 1).padStart(2, "0")}</span></button>)}</div></div>
       <section className="question-panel" key={question.id}><div className="question-number">FRAGE <strong>{String(question.order).padStart(2, "0")}</strong><span className="question-time"><Timer size={12} /> {formatDuration(questionTime)}</span></div><h2>{question.prompt}</h2>{question.hint && <p className="question-hint"><span>HINWEIS</span>{question.hint}</p>}{question.kind === "video" ? <VideoQuestion question={question} answer={attempt.answers.find(item => item.questionId === question.id)} active={testActive} onAnswer={updateAnswer} /> : <label className="answer-label">DEINE ENTSCHEIDUNG UND BEGRÜNDUNG<textarea value={answer} onChange={event => updateAnswer({ text: event.target.value })} placeholder="Deine Entscheidung mit Regelbezug …" autoFocus /></label>}{question.kind !== "video" && <div className="answer-footer"><span>{answer.length} Zeichen <i>·</i> Zeit für diese Frage: {formatDuration(questionTime)}</span><span className="autosave"><span className="save-dot" /> GESPEICHERT</span></div>}</section>
-      <div className="question-nav">{videoLinear ? <span className="nav-counter">Kein Zurück · nur einmal</span> : <button className="secondary-button" disabled={current === 0} onClick={() => setCurrent(value => Math.max(0, value - 1))}><ChevronLeft size={17} /> Zurück</button>}<span className="nav-counter">{answeredCount} / {questions.length} beantwortet</span>{current < questions.length - 1 ? <button className="primary-button" disabled={videoLinear && !currentReady} onClick={() => setCurrent(value => Math.min(questions.length - 1, value + 1))}>Nächste Frage <ChevronRight size={17} /></button> : <button className="submit-button" disabled={videoLinear && !currentReady} onClick={submit}><ShieldCheck size={17} /> Test verbindlich abgeben</button>}</div><div className="test-footnote"><LockKeyhole size={13} /> Zeit pro Frage und Tabwechsel werden protokolliert</div>
-    </main>{showStartNotice && <div className="start-overlay"><div className="start-modal"><div className="modal-top"><div className="modal-icon"><Info size={21} /></div><button className="icon-button" onClick={() => { setShowStartNotice(false); setTestActive(true); }}><X size={17} /></button></div><div className="eyebrow"><span className="eyebrow-line" /> VOR DEM START</div><h2>Bitte nimm dir<br /><em>die Zeit.</em></h2><p className="muted">Mit dem Klick auf „Test starten“ beginnt die Aufzeichnung.{testKind === "video" ? " Jedes Video startet danach automatisch. Sobald eine Sequenz zu Ende ist, hast du zehn Sekunden, um Spielfortsetzung und persönliche Strafe anzukreuzen." : ""}</p><div className="start-rules"><div><Timer size={16} /><span><strong>Zeit pro Frage</strong><small>Jede Frage erhält einen eigenen Zeitwert. Wechselst du zurück, läuft die Zeit weiter.</small></span></div><div><ShieldAlert size={16} /><span><strong>Tabwechsel</strong><small>Verlassen des Tabs oder Fensters wird sofort mit Zeitpunkt und Dauer gespeichert.</small></span></div><div><Check size={16} /><span><strong>Antworten</strong><small>Zwischenstände werden automatisch gesichert. Am Ende gibst du verbindlich ab.</small></span></div>{testKind === "video" && <div><Info size={16} /><span><strong>Videosequenzen</strong><small>Das Video startet von selbst. Danach laufen zehn Sekunden. Zurückgehen ist nicht möglich, und der Videotest gilt nur einmal.</small></span></div>}</div><button className="primary-button full" onClick={() => { setShowStartNotice(false); setTestActive(true); }}>Test starten <ArrowRight size={17} /></button></div></div>}</div>;
+      <div className="question-nav">{videoLinear ? <span className="nav-counter">Nach der Entscheidung oder nach 10 Sekunden geht es automatisch weiter.</span> : <><button className="secondary-button" disabled={current === 0} onClick={() => setCurrent(value => Math.max(0, value - 1))}><ChevronLeft size={17} /> Zurück</button><span className="nav-counter">{answeredCount} / {questions.length} beantwortet</span>{current < questions.length - 1 ? <button className="primary-button" onClick={() => setCurrent(value => Math.min(questions.length - 1, value + 1))}>Nächste Frage <ChevronRight size={17} /></button> : <button className="submit-button" onClick={submit}><ShieldCheck size={17} /> Test verbindlich abgeben</button>}</>}</div><div className="test-footnote"><LockKeyhole size={13} /> Zeit pro Frage und Tabwechsel werden protokolliert</div>
+    </main>{showStartNotice && <div className="start-overlay"><div className="start-modal"><div className="modal-top"><div className="modal-icon"><Info size={21} /></div><button className="icon-button" onClick={() => { setShowStartNotice(false); setTestActive(true); }}><X size={17} /></button></div><div className="eyebrow"><span className="eyebrow-line" /> VOR DEM START</div><h2>Bitte nimm dir<br /><em>die Zeit.</em></h2><p className="muted">Mit dem Klick auf „Test starten“ beginnt die Aufzeichnung.{testKind === "video" ? " Jedes Video startet danach automatisch. Nach dem Video bleiben zehn Sekunden. Sobald beide Kreuze gesetzt sind oder die Zeit um ist, kommt die nächste Sequenz von selbst." : ""}</p><div className="start-rules"><div><Timer size={16} /><span><strong>Zeit pro Frage</strong><small>Jede Frage erhält einen eigenen Zeitwert. Wechselst du zurück, läuft die Zeit weiter.</small></span></div><div><ShieldAlert size={16} /><span><strong>Tabwechsel</strong><small>Verlassen des Tabs oder Fensters wird sofort mit Zeitpunkt und Dauer gespeichert.</small></span></div><div><Check size={16} /><span><strong>Antworten</strong><small>Zwischenstände werden automatisch gesichert. Am Ende gibst du verbindlich ab.</small></span></div>{testKind === "video" && <div><Info size={16} /><span><strong>Videosequenzen</strong><small>Das Video startet von selbst. Danach laufen zehn Sekunden. Zurückgehen ist nicht möglich, und der Videotest gilt nur einmal.</small></span></div>}</div><button className="primary-button full" onClick={() => { setShowStartNotice(false); setTestActive(true); }}>Test starten <ArrowRight size={17} /></button></div></div>}</div>;
 }
