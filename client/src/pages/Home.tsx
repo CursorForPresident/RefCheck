@@ -4,10 +4,10 @@ import { useMemo, useState } from "react";
 import { FlowLines } from "@/components/FlowLines";
 import { LiquidGlass } from "@/components/LiquidGlass";
 import { RoomFiles } from "@/components/RoomFiles";
-import { areResultsVisible, attemptQuestions, clearSession, examQuestions, findAccount, findExam, findRoom, findRoomByCode, formatDate, formatWindow, getActiveRoomId, getSession, isTestAvailable, loadState, maxPoints, questionsByKind, roomExams, saveAccount, scheduleFor, setSession, totalPoints } from "@/lib/store";
+import { areResultsVisible, attemptQuestions, clearSession, examQuestions, findAccount, findExam, findRoom, findRoomByCode, formatDate, formatWindow, getActiveRoomId, getSession, isTestAvailable, loadState, maxPoints, questionsByKind, roomExams, saveAccount, setSession, totalPoints, verifyPassword } from "@/lib/store";
 
-function Brand() { return <Link href="/" className="brand"><span className="brand-mark">R/</span><span><strong>REFCHECK</strong><small>RULE TEST SYSTEM</small></span></Link>; }
-function Header({ signedIn, onLogout }: { signedIn: boolean; onLogout: () => void }) { return <header className="topbar"><Brand /><nav className="topnav"><span className="live-dot"><i /> System online</span><Link href="/admin" className="nav-link">Admin-Zugang <ArrowRight size={14} /></Link>{signedIn && <button className="icon-button" onClick={onLogout} title="Abmelden"><LogOut size={17} /></button>}</nav></header>; }
+function Brand() { return <Link href="/" className="brand"><span className="brand-mark">R/</span><span><strong>REFCHECK</strong><small>Regeltest</small></span></Link>; }
+function Header({ signedIn, onLogout }: { signedIn: boolean; onLogout: () => void }) { return <header className="topbar"><Brand /><nav className="topnav"><span className="live-dot"><i /> Bereit</span><Link href="/admin" className="nav-link">Leitung <ArrowRight size={14} /></Link>{signedIn && <button className="icon-button" onClick={onLogout} title="Abmelden"><LogOut size={17} /></button>}</nav></header>; }
 
 export default function Home() {
   const [, navigate] = useLocation();
@@ -29,7 +29,7 @@ export default function Home() {
   const resultsFor = (examId?: string) => { const exam = examId ? findExam(state, examId) : undefined; return exam ? areResultsVisible(exam) : false; };
   const shownAttempt = ownAttempts.find(item => item.id === openResult);
 
-  const enter = (event: React.FormEvent) => {
+  const enter = async (event: React.FormEvent) => {
     event.preventDefault(); setError("");
     if (username.trim().length < 2) return setError("Bitte gib deinen Namen ein.");
     if (password.length < 8) return setError("Das Passwort muss mindestens 8 Zeichen haben.");
@@ -38,11 +38,12 @@ export default function Home() {
       if (known) return setError("Dieser Name ist schon vergeben. Bitte anmelden.");
       const room = findRoomByCode(state, accessCode);
       if (!room) return setError("Der Zugangscode passt zu keinem Admin-Raum.");
-      saveAccount(username.trim(), password, room.id);
+      await saveAccount(username.trim(), password, room.id);
       setSession(username.trim(), room.id); setSessionState(username.trim());
       return;
     }
-    if (!known || known.password !== password) return setError("Name oder Passwort stimmt nicht. Beim ersten Mal bitte registrieren.");
+    if (!known || !(await verifyPassword(password, known.password))) return setError("Name oder Passwort stimmt nicht. Beim ersten Mal bitte registrieren.");
+    if (!known.password.startsWith("sha256$")) await saveAccount(known.name, password, known.roomId);
     setSession(known.name, known.roomId); setSessionState(known.name);
   };
   const logout = () => { clearSession(); setSessionState(null); };

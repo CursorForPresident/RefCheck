@@ -41,8 +41,7 @@ const demoAttempt: Attempt = { id: "demo-001", participant: "Lea Hoffmann", star
 function defaultRoom(accessCode = defaultSettings.accessCode, settings = defaultSettings): Room { return { id: DEFAULT_ROOM_ID, name: "Hauptraum", accessCode, createdAt: "2026-01-01T00:00:00.000Z", note: "", availableFrom: settings.availableFrom, availableUntil: settings.availableUntil, resultsVisibleAt: settings.resultsVisibleAt, passMark: settings.passMark, files: [], news: [] }; }
 function blankSchedule(settings: TestSettings): TestSchedule { return { availableFrom: settings.availableFrom, availableUntil: settings.availableUntil, resultsVisibleAt: settings.resultsVisibleAt }; }
 function hydrateRoom(room: Partial<Room> | undefined, settings: TestSettings): Room { const fallback = blankSchedule({ ...settings, availableFrom: room?.availableFrom || settings.availableFrom, availableUntil: room?.availableUntil || settings.availableUntil, resultsVisibleAt: room?.resultsVisibleAt || settings.resultsVisibleAt, accessCode: settings.accessCode, passMark: settings.passMark }); return { id: room?.id || createId("room"), name: room?.name?.trim() || "Raum", accessCode: room?.accessCode || settings.accessCode, createdAt: room?.createdAt || new Date().toISOString(), note: room?.note ?? "", availableFrom: fallback.availableFrom, availableUntil: fallback.availableUntil, resultsVisibleAt: fallback.resultsVisibleAt, passMark: room?.passMark ?? settings.passMark, files: room?.files ?? [], news: room?.news ?? [], textSchedule: room?.textSchedule ?? fallback, videoSchedule: room?.videoSchedule ?? fallback }; }
-const defaultExam: Exam = { id: "exam-default", roomId: DEFAULT_ROOM_ID, name: "Regeltest", kind: "text", availableFrom: defaultSettings.availableFrom, availableUntil: defaultSettings.availableUntil, resultsVisibleAt: defaultSettings.resultsVisibleAt };
-function defaultState(): AppState { return { questions: seedQuestions.map(question => ({ ...question, kind: "text" as const, roomId: DEFAULT_ROOM_ID, examId: defaultExam.id, secondsLimit: 180 })), attempts: [], settings: defaultSettings, rooms: [defaultRoom()], admins: [], accounts: [], exams: [defaultExam] }; }
+function defaultState(): AppState { return { questions: [], attempts: [], settings: defaultSettings, rooms: [defaultRoom()], admins: [], accounts: [], exams: [] }; }
 
 export function loadState(): AppState {
   if (typeof window === "undefined") return defaultState();
@@ -109,13 +108,43 @@ export function saveRoom(room: Room) { const state = loadState(); const existing
 export function deleteRoom(id: string) { const state = loadState(); const removed = state.rooms.find(room => room.id === id); if (!removed) return null; const videoIds = state.questions.filter(question => (question.roomId ?? DEFAULT_ROOM_ID) === id && question.kind === "video").map(question => question.id); state.rooms = state.rooms.filter(room => room.id !== id); state.questions = state.questions.filter(question => (question.roomId ?? DEFAULT_ROOM_ID) !== id); if (!state.rooms.length) state.rooms = [hydrateRoom({ id: createId("room"), name: "Neuer Raum", accessCode: generateAccessCode(), createdAt: new Date().toISOString() }, state.settings)]; saveState(state); return { files: removed.files, videoIds }; }
 export function saveAdmins(admins: StaffAdmin[]) { const state = loadState(); state.admins = admins; saveState(state); }
 export function findAccount(name: string) { return loadState().accounts.find(account => account.name.toLowerCase() === name.trim().toLowerCase()); }
-export function saveAccount(name: string, password: string, roomId: string) { const state = loadState(); const trimmed = name.trim(); const index = state.accounts.findIndex(account => account.name.toLowerCase() === trimmed.toLowerCase()); const account = { name: trimmed, password, roomId }; if (index >= 0) state.accounts[index] = account; else state.accounts.unshift(account); state.admins = state.admins.map(admin => admin.name.toLowerCase() === trimmed.toLowerCase() ? { ...admin, password } : admin); saveState(state); }
+export async function hashPassword(password: string, salt: string = crypto.randomUUID()) { const bytes = new TextEncoder().encode(`${salt}:${password}`); const digest = await crypto.subtle.digest("SHA-256", bytes); const hex = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join(""); return `sha256$${salt}$${hex}`; }
+export async function verifyPassword(password: string, stored: string) { if (!stored.startsWith("sha256$")) return password === stored; const [, salt] = stored.split("$"); return await hashPassword(password, salt) === stored; }
+export async function saveAccount(name: string, password: string, roomId: string) { const state = loadState(); const trimmed = name.trim(); const hashed = password.startsWith("sha256$") ? password : await hashPassword(password); const index = state.accounts.findIndex(account => account.name.toLowerCase() === trimmed.toLowerCase()); const account = { name: trimmed, password: hashed, roomId }; if (index >= 0) state.accounts[index] = account; else state.accounts.unshift(account); state.admins = state.admins.map(admin => admin.name.toLowerCase() === trimmed.toLowerCase() ? { ...admin, password: hashed } : admin); saveState(state); }
 export function resetAttempt(id: string) { const state = loadState(); state.attempts = state.attempts.filter(item => item.id !== id); saveState(state); }
-export const PRIMARY_ADMIN_PASSWORD = "RefCheck!Admin_2026#Q7";
-export function matchAdmin(password: string) { if (password === PRIMARY_ADMIN_PASSWORD) return "Admin"; const person = loadState().admins.find(admin => admin.enabled && admin.password === password); return person?.name ?? null; }
-async function digest(value: string) { const bytes = new TextEncoder().encode(`refcheck-admin:${value}`); const hash = await crypto.subtle.digest("SHA-256", bytes); return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join(""); }
-export async function openAdmin(password: string) { const name = matchAdmin(password); if (!name) return null; sessionStorage.setItem("refcheck-admin", await digest(password)); sessionStorage.setItem("refcheck-admin-name", name); return name; }
-export async function adminSessionValid() { const token = sessionStorage.getItem("refcheck-admin"); if (!token || token === "1") return false; if (token === await digest(PRIMARY_ADMIN_PASSWORD)) return true; const people = loadState().admins.filter(admin => admin.enabled); for (const person of people) if (token === await digest(person.password)) return true; return false; }
+async function digest(value: string) { const bytes = new TextEncoder().encode(`refcheck-staff:${value}`); const hash = await crypto.subtle.digest("SHA-256", bytes); return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join(""); }
+let adminGateNote = "";
+export function adminGateMessage() { return adminGateNote; }
+export async function openAdmin(password: string) {
+  adminGateNote = "";
+  try {
+    const response = await fetch("/api/admin/login", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ password }) });
+    if (response.ok) { sessionStorage.setItem("refcheck-admin-name", "Leitung"); return "Leitung"; }
+    if (response.status === 503) adminGateNote = "Das Leitungspasswort ist auf dem Server noch nicht hinterlegt.";
+  } catch { /* Der lokale Vite-Server antwortet über dieselbe Route. */ }
+  for (const admin of loadState().admins.filter(person => person.enabled)) {
+    if (!(await verifyPassword(password, admin.password))) continue;
+    const stored = admin.password.startsWith("sha256$") ? admin.password : await hashPassword(password);
+    if (stored !== admin.password) {
+      const state = loadState();
+      state.admins = state.admins.map(person => person.id === admin.id ? { ...person, password: stored } : person);
+      state.accounts = state.accounts.map(account => account.name.toLowerCase() === admin.name.toLowerCase() ? { ...account, password: stored } : account);
+      saveState(state);
+    }
+    sessionStorage.setItem("refcheck-staff", await digest(stored));
+    sessionStorage.setItem("refcheck-admin-name", admin.name);
+    return admin.name;
+  }
+  return null;
+}
+export async function adminSessionValid() {
+  try { const response = await fetch("/api/admin/session", { credentials: "include" }); if (response.ok) return true; } catch { /* ohne Server bleibt die Zusatz-Admin-Prüfung lokal */ }
+  const token = sessionStorage.getItem("refcheck-staff");
+  if (!token) return false;
+  for (const admin of loadState().admins.filter(person => person.enabled)) if (token === await digest(admin.password)) return true;
+  return false;
+}
+export async function closeAdmin() { sessionStorage.removeItem("refcheck-staff"); sessionStorage.removeItem("refcheck-admin"); sessionStorage.removeItem("refcheck-admin-name"); try { await fetch("/api/admin/logout", { method: "POST", credentials: "include" }); } catch { /* lokal ohne Route */ } }
 export function saveAttempt(attempt: Attempt) { const state = loadState(); const index = state.attempts.findIndex(item => item.id === attempt.id); if (index >= 0) state.attempts[index] = attempt; else state.attempts.unshift(attempt); saveState(state); }
 export function removeParticipant(participant: string) { const state = loadState(); state.attempts = state.attempts.filter(item => item.participant !== participant); saveState(state); }
 export function saveQuestions(questions: Question[]) { const state = loadState(); const roomIds = new Set(questions.map(question => question.roomId ?? DEFAULT_ROOM_ID)); const kept = state.questions.filter(question => !roomIds.has(question.roomId ?? DEFAULT_ROOM_ID)); state.questions = [...kept, ...questions.map((question, index) => ({ ...question, order: index + 1, kind: question.kind ?? "text", roomId: question.roomId ?? DEFAULT_ROOM_ID }))]; saveState(state); }

@@ -168,7 +168,48 @@ function vitePluginPublicPlatformConfig(): Plugin {
   };
 }
 
-const plugins = [vitePluginPublicPlatformConfig(), react(), tailwindcss(), jsxLocPlugin(), vitePluginManusDebugCollector()];
+function vitePluginAdminGate(): Plugin {
+  return {
+    name: "refcheck-admin-gate",
+    configureServer(server) {
+      server.middlewares.use("/api/admin", async (req, res) => {
+        const { createHmac, timingSafeEqual } = await import("node:crypto");
+        const secret = process.env.REFCHECK_ADMIN_PASSWORD ?? "";
+        const action = (req.url ?? "").replace(/^\//, "").split("?")[0];
+        const sign = (exp: string) => createHmac("sha256", secret).update(exp).digest("hex");
+        const cookie = (req.headers.cookie ?? "").split(";").map(part => part.trim()).find(part => part.startsWith("refcheck_admin="));
+        const valid = () => {
+          if (!cookie || !secret) return false;
+          const [exp, mac] = decodeURIComponent(cookie.slice("refcheck_admin=".length)).split(".");
+          if (!exp || !mac || Number(exp) < Date.now()) return false;
+          const left = Buffer.from(mac);
+          const right = Buffer.from(sign(exp));
+          return left.length === right.length && timingSafeEqual(left, right);
+        };
+        res.setHeader("content-type", "application/json");
+        res.setHeader("cache-control", "no-store");
+        if (!secret) { res.statusCode = 503; res.end(JSON.stringify({ ok: false })); return; }
+        if (action === "session") { res.statusCode = valid() ? 200 : 401; res.end(JSON.stringify({ ok: valid() })); return; }
+        if (action === "logout") { res.setHeader("set-cookie", "refcheck_admin=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0"); res.end(JSON.stringify({ ok: true })); return; }
+        if (action !== "login" || req.method !== "POST") { res.statusCode = 404; res.end(JSON.stringify({ ok: false })); return; }
+        let raw = "";
+        req.on("data", chunk => { raw += chunk; });
+        req.on("end", () => {
+          let given = "";
+          try { given = String(JSON.parse(raw).password ?? ""); } catch { given = ""; }
+          const left = Buffer.from(given);
+          const right = Buffer.from(secret);
+          if (!given || left.length !== right.length || !timingSafeEqual(left, right)) { res.statusCode = 401; res.end(JSON.stringify({ ok: false })); return; }
+          const exp = String(Date.now() + 12 * 60 * 60 * 1000);
+          res.setHeader("set-cookie", `refcheck_admin=${encodeURIComponent(`${exp}.${sign(exp)}`)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200`);
+          res.end(JSON.stringify({ ok: true }));
+        });
+      });
+    },
+  };
+}
+
+const plugins = [vitePluginPublicPlatformConfig(), react(), tailwindcss(), jsxLocPlugin(), vitePluginManusDebugCollector(), vitePluginAdminGate()];
 
 export default defineConfig({
   plugins,
