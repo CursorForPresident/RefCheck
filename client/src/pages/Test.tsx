@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Clock3, Info, 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { VideoQuestion } from "@/components/VideoQuestion";
-import { Attempt, Answer, createId, DEFAULT_ROOM_ID, findExam, findRoom, formatDuration, formatTime, formatWindow, getActiveRoomId, getSession, isTestAvailable, loadState, questionsByKind, saveAttempt, scheduleFor, type TestKind } from "@/lib/store";
+import { adminSessionValid, Attempt, Answer, createId, findExam, findRoom, formatDuration, formatTime, formatWindow, getActiveRoomId, getSession, isTestAvailable, loadState, questionsByKind, saveAttempt, scheduleFor, type TestKind } from "@/lib/store";
 
 export default function Test() {
   const [, navigate] = useLocation();
@@ -10,7 +10,9 @@ export default function Test() {
   const [state] = useState(loadState());
   const roomId = getActiveRoomId();
   const params = new URLSearchParams(window.location.search);
-  const preview = params.get("probe") === "1" && sessionStorage.getItem("refcheck-admin") === "1";
+  const probeAsked = params.get("probe") === "1";
+  const [preview, setPreview] = useState(probeAsked);
+  useEffect(() => { if (!probeAsked) return; void adminSessionValid().then(setPreview); }, [probeAsked]);
   const exam = findExam(state, params.get("id") ?? "");
   const testKind: TestKind = exam?.kind ?? (params.get("art") === "video" ? "video" : "text");
   const questions = useMemo(() => exam ? state.questions.filter(question => question.examId === exam.id).sort((a, b) => a.order - b.order) : questionsByKind(state, roomId, testKind), [state, roomId, testKind, exam]);
@@ -19,7 +21,7 @@ export default function Test() {
   const [attempt, setAttempt] = useState<Attempt | null>(() => {
     const loaded = loadState();
     const query = new URLSearchParams(window.location.search);
-    const probe = query.get("probe") === "1" && sessionStorage.getItem("refcheck-admin") === "1";
+    const probe = query.get("probe") === "1";
     const chosen = findExam(loaded, query.get("id") ?? "");
     const kind: TestKind = chosen?.kind ?? (query.get("art") === "video" ? "video" : "text");
     if (!probe && (!participant || !isTestAvailable(chosen ?? scheduleFor(findRoom(loaded, getActiveRoomId()), kind)))) return null;
@@ -44,7 +46,7 @@ export default function Test() {
   const lastQuestionTick = useRef(Date.now());
   const [isSubmitted, setIsSubmitted] = useState(Boolean(attempt?.submittedAt));
 
-  useEffect(() => { if (attempt && !preview) saveAttempt(attempt); }, [attempt, preview]);
+  useEffect(() => { if (attempt && !preview && participant) saveAttempt(attempt); }, [attempt, preview, participant]);
 
   useEffect(() => {
     if (testKind !== "video" || !testActive || isSubmitted || !attempt) return;

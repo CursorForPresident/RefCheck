@@ -41,7 +41,7 @@ export default function App() {
     <ErrorBoundary>
       <ThemeProvider defaultTheme="light">
         <TooltipProvider>
-          <Toaster theme="dark" />
+          <Toaster theme="light" />
           <MotionLayer />
           <Router />
         </TooltipProvider>

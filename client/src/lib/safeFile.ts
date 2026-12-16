@@ -32,6 +32,15 @@ export function inspectBytes(name: string, bytes: Uint8Array, size: number) {
   return known ? null : "Der Inhalt passt nicht zur Endung. Die Datei wurde abgelehnt.";
 }
 
+const VIDEO_MAX = 80 * 1024 * 1024;
+export async function acceptVideo(file: File) {
+  if (file.size <= 0 || file.size > VIDEO_MAX) return "Das Video ist leer oder größer als 80 MB.";
+  const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  const webm = starts(head, [0x1a, 0x45, 0xdf, 0xa3]);
+  const ogg = starts(head, [0x4f, 0x67, 0x67, 0x53]);
+  const mp4 = head.length > 8 && head[4] === 0x66 && head[5] === 0x74 && head[6] === 0x79 && head[7] === 0x70;
+  return webm || ogg || mp4 ? null : "Nur echte Video-Dateien (MP4, WebM, OGG).";
+}
 export async function acceptUpload(file: File) {
   const head = new Uint8Array(await file.slice(0, 512).arrayBuffer());
   return inspectBytes(file.name, head, file.size);
