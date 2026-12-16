@@ -22,7 +22,7 @@ export const DEFAULT_ROOM_ID = "room-default";
 const STORAGE_KEY = "refcheck-state-v1";
 const SESSION_KEY = "refcheck-session-v1";
 const ROOM_KEY = "refcheck-room-v1";
-const defaultSettings: TestSettings = { accessCode: "RC-START-7K4M-Q2XP", availableFrom: "2026-01-01T00:00", availableUntil: "2026-12-31T23:59", resultsVisibleAt: "2026-12-01T18:00", passMark: 12 };
+const defaultSettings: TestSettings = { accessCode: "", availableFrom: "2026-01-01T00:00", availableUntil: "2026-12-31T23:59", resultsVisibleAt: "2026-12-01T18:00", passMark: 12 };
 
 export const seedQuestions: Question[] = [
   { id: "q1", order: 1, prompt: "Ein Verteidiger spielt den Ball kontrolliert zu seinem Torwart zurück. Der Torwart nimmt den Ball anschließend mit den Händen auf. Wie entscheidet ihr?", hint: "Begründe Entscheidung, Spielfortsetzung und mögliche Disziplinarmaßnahmen." },
@@ -41,7 +41,11 @@ const demoAttempt: Attempt = { id: "demo-001", participant: "Lea Hoffmann", star
 function defaultRoom(accessCode = defaultSettings.accessCode, settings = defaultSettings): Room { return { id: DEFAULT_ROOM_ID, name: "Hauptraum", accessCode, createdAt: "2026-01-01T00:00:00.000Z", note: "", availableFrom: settings.availableFrom, availableUntil: settings.availableUntil, resultsVisibleAt: settings.resultsVisibleAt, passMark: settings.passMark, files: [], news: [] }; }
 function blankSchedule(settings: TestSettings): TestSchedule { return { availableFrom: settings.availableFrom, availableUntil: settings.availableUntil, resultsVisibleAt: settings.resultsVisibleAt }; }
 function hydrateRoom(room: Partial<Room> | undefined, settings: TestSettings): Room { const fallback = blankSchedule({ ...settings, availableFrom: room?.availableFrom || settings.availableFrom, availableUntil: room?.availableUntil || settings.availableUntil, resultsVisibleAt: room?.resultsVisibleAt || settings.resultsVisibleAt, accessCode: settings.accessCode, passMark: settings.passMark }); return { id: room?.id || createId("room"), name: room?.name?.trim() || "Raum", accessCode: room?.accessCode || settings.accessCode, createdAt: room?.createdAt || new Date().toISOString(), note: room?.note ?? "", availableFrom: fallback.availableFrom, availableUntil: fallback.availableUntil, resultsVisibleAt: fallback.resultsVisibleAt, passMark: room?.passMark ?? settings.passMark, files: room?.files ?? [], news: room?.news ?? [], textSchedule: room?.textSchedule ?? fallback, videoSchedule: room?.videoSchedule ?? fallback }; }
-function defaultState(): AppState { return { questions: [], attempts: [], settings: defaultSettings, rooms: [defaultRoom()], admins: [], accounts: [], exams: [] }; }
+function defaultState(): AppState {
+  const accessCode = generateAccessCode();
+  const settings = { ...defaultSettings, accessCode };
+  return { questions: [], attempts: [], settings, rooms: [defaultRoom(accessCode, settings)], admins: [], accounts: [], exams: [] };
+}
 
 export function loadState(): AppState {
   if (typeof window === "undefined") return defaultState();
@@ -118,9 +122,22 @@ export function adminGateMessage() { return adminGateNote; }
 export async function openAdmin(password: string) {
   adminGateNote = "";
   try {
-    const response = await fetch("/api/admin/login", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ password }) });
-    if (response.ok) { sessionStorage.setItem("refcheck-admin-name", "Leitung"); return "Leitung"; }
+    const response = await fetch("/api/admin/login", {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({ password, website: "" }),
+    });
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.includes("application/json")) {
+      adminGateNote = "Admin-API ist auf diesem Host nicht erreichbar.";
+      return null;
+    }
+    const body = await response.json().catch(() => ({ ok: false })) as { ok?: boolean; error?: string };
+    if (response.ok && body?.ok === true) { sessionStorage.setItem("refcheck-admin-name", "Leitung"); return "Leitung"; }
     if (response.status === 503) adminGateNote = "Das Leitungspasswort ist auf dem Server noch nicht hinterlegt.";
+    if (response.status === 429) adminGateNote = body.error || "Zu viele Versuche. Bitte später erneut versuchen.";
+    if (response.status === 403) adminGateNote = body.error || "Diese Seite darf den Admin-Login von hier aus nicht nutzen.";
   } catch { /* Der lokale Vite-Server antwortet über dieselbe Route. */ }
   for (const admin of loadState().admins.filter(person => person.enabled)) {
     if (!(await verifyPassword(password, admin.password))) continue;
@@ -138,7 +155,14 @@ export async function openAdmin(password: string) {
   return null;
 }
 export async function adminSessionValid() {
-  try { const response = await fetch("/api/admin/session", { credentials: "include" }); if (response.ok) return true; } catch { /* ohne Server bleibt die Zusatz-Admin-Prüfung lokal */ }
+  try {
+    const response = await fetch("/api/admin/session", { credentials: "include", headers: { accept: "application/json" } });
+    const contentType = response.headers.get("content-type") || "";
+    if (contentType.includes("application/json")) {
+      const body = await response.json() as { ok?: boolean };
+      if (response.ok && body?.ok === true) return true;
+    }
+  } catch { /* ohne Server bleibt die Zusatz-Admin-Prüfung lokal */ }
   const token = sessionStorage.getItem("refcheck-staff");
   if (!token) return false;
   for (const admin of loadState().admins.filter(person => person.enabled)) if (token === await digest(admin.password)) return true;
